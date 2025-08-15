@@ -12,7 +12,7 @@ export default function ContactsPage() {
           <CardTitle>All Contacts</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {users.map(user => (
               <Card key={user.id} className="p-4">
                 <div className="flex flex-col items-center gap-4 text-center">
