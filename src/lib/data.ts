@@ -1,3 +1,4 @@
+
 export interface User {
   id: string;
   name: string;
@@ -12,6 +13,11 @@ export interface Message {
   text: string;
   timestamp: Date;
   translations?: Record<string, string>;
+  replyTo?: {
+    messageId: string;
+    text: string;
+    user: string;
+  };
 }
 
 export interface Chat {

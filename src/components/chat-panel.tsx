@@ -8,14 +8,15 @@ import { cn } from '@/lib/utils'
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar'
 import { Button } from './ui/button'
 import { Textarea } from './ui/textarea'
-import { Paperclip, Send, Languages, Sparkles, Loader2, Info } from 'lucide-react'
+import { Paperclip, Send, Languages, Sparkles, Loader2, Info, MoreHorizontal, Copy, Trash2, CornerUpRight, ArrowRight, X } from 'lucide-react'
 import { suggestTranslation } from '@/ai/flows/real-time-translation-suggestions'
 import { useToast } from '@/hooks/use-toast'
 import { ScrollArea } from './ui/scroll-area'
 import { Separator } from './ui/separator'
 import { db } from '@/lib/firebase'
-import { collection, addDoc, query, orderBy, onSnapshot, Timestamp } from 'firebase/firestore'
+import { collection, addDoc, query, orderBy, onSnapshot, Timestamp, doc, deleteDoc, serverTimestamp } from 'firebase/firestore'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './ui/tooltip'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu'
 
 
 interface ChatPanelProps {
@@ -40,6 +41,7 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
   const [messages, setMessages] = useState<Message[]>([])
   const [input, setInput] = useState('')
   const [isSending, setIsSending] = useState(false);
+  const [replyingTo, setReplyingTo] = useState<Message | null>(null);
   const { toast } = useToast()
   const [isMounted, setIsMounted] = useState(false);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
@@ -60,11 +62,12 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
           id: doc.id,
           senderId: data.senderId,
           text: data.text,
-          timestamp: (data.timestamp as Timestamp).toDate(),
+          timestamp: (data.timestamp as Timestamp)?.toDate(),
           translations: data.translations,
+          replyTo: data.replyTo,
         });
       });
-      setMessages(newMessages);
+      setMessages(newMessages.filter(m => m.timestamp)); // Filter out messages without a timestamp
     });
 
     return () => unsubscribe();
@@ -88,6 +91,17 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
     setInput('');
     
     let translatedText = originalText;
+    let replyInfo = null;
+
+    if (replyingTo) {
+      const replyingToUser = users.find(u => u.id === replyingTo.senderId);
+      replyInfo = {
+        messageId: replyingTo.id,
+        text: getMessageText(replyingTo),
+        user: replyingToUser?.name || 'User'
+      };
+      setReplyingTo(null);
+    }
 
     try {
        if (currentUser.language !== otherUser.language) {
@@ -99,13 +113,14 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
           translatedText = result.translation;
        }
 
-      const newMessage: Omit<Message, 'id'> = {
+      const newMessage: Omit<Message, 'id' | 'timestamp'> & { timestamp: any } = {
         senderId: currentUserId,
-        text: originalText, // Always save original text
-        timestamp: new Date(),
+        text: originalText,
+        timestamp: serverTimestamp(),
         translations: {
           [otherUser.language]: translatedText,
-        }
+        },
+        ...(replyInfo && { replyTo: replyInfo })
       }
       
       await addDoc(collection(db, `chats/${chat.id}/messages`), newMessage);
@@ -117,20 +132,44 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
         title: 'Message Error',
         description: 'Could not send message.',
       });
-      setInput(originalText); // Restore input if sending fails
+      setInput(originalText);
     } finally {
       setIsSending(false);
     }
   };
   
   const getMessageText = (message: Message) => {
-    // If the current user is the sender, show the original text.
     if (message.senderId === currentUser.id) {
         return message.text;
     }
-    // If the current user is the receiver, show the translated text if available.
     return message.translations?.[currentUser.language] || message.text;
   }
+
+  const handleCopy = (text: string) => {
+    navigator.clipboard.writeText(text);
+    toast({
+      title: 'Copied!',
+      description: 'Message copied to clipboard.',
+    });
+  }
+
+  const handleDelete = async (messageId: string) => {
+    try {
+      await deleteDoc(doc(db, `chats/${chat.id}/messages`, messageId));
+    } catch (error) {
+      console.error('Failed to delete message:', error);
+      toast({
+        variant: 'destructive',
+        title: 'Error',
+        description: 'Could not delete message.',
+      });
+    }
+  };
+
+  const handleReply = (message: Message) => {
+    setReplyingTo(message);
+  };
+
 
   const groupedMessages = messages.reduce((acc, message) => {
     const messageDate = message.timestamp;
@@ -169,6 +208,7 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
                         <p className="text-sm">
                             {currentUser.name} ({currentUser.languageFullName}) to {otherUser.name} ({otherUser.languageFullName})
                         </p>
+                         <p className="text-xs text-muted-foreground">Messages are translated automatically.</p>
                     </TooltipContent>
                 </Tooltip>
             </TooltipProvider>
@@ -191,22 +231,62 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
                   const isCurrentUser = message.senderId === currentUserId
 
                   return (
-                    <div key={message.id} className={cn('flex items-end gap-2', isCurrentUser ? 'justify-end' : 'justify-start')}>
-                      {!isCurrentUser && (
+                    <div key={message.id} className={cn('flex items-end gap-2 group', isCurrentUser ? 'justify-end' : 'justify-start')}>
+                       {!isCurrentUser && (
                          <Avatar className="h-8 w-8">
                            <AvatarImage src={sender.avatar} />
                            <AvatarFallback>{sender.name.charAt(0)}</AvatarFallback>
                          </Avatar>
                       )}
-                      <div className={cn(
-                        'max-w-xs lg:max-w-md rounded-xl p-3',
-                        isCurrentUser ? 'bg-primary text-primary-foreground rounded-br-none' : 'bg-card text-card-foreground rounded-bl-none'
-                      )}>
-                        <p className="text-sm">{getMessageText(message)}</p>
-                        <p className={cn("text-xs mt-1", isCurrentUser ? "text-primary-foreground/70" : "text-muted-foreground")}>
-                          {message.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                        </p>
+                      
+                       <div className={cn('flex items-center gap-2', isCurrentUser ? 'flex-row-reverse' : 'flex-row')}>
+                        <div className={cn(
+                          'relative max-w-xs lg:max-w-md rounded-xl p-3',
+                          isCurrentUser ? 'bg-primary text-primary-foreground rounded-br-none' : 'bg-card text-card-foreground rounded-bl-none'
+                        )}>
+                           {message.replyTo && (
+                            <div className="p-2 mb-2 text-sm border-l-2 border-primary-foreground/50 bg-primary-foreground/20 rounded">
+                              <p className="font-bold text-xs">{message.replyTo.user}</p>
+                              <p className="text-xs opacity-80 truncate">{message.replyTo.text}</p>
+                            </div>
+                           )}
+                          <p className="text-sm">{getMessageText(message)}</p>
+                          <p className={cn("text-xs mt-1", isCurrentUser ? "text-primary-foreground/70" : "text-muted-foreground")}>
+                            {message.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          </p>
+                        </div>
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                               <Button variant="ghost" size="icon" className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity">
+                                    <MoreHorizontal className="w-4 h-4" />
+                               </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align={isCurrentUser ? 'end' : 'start'}>
+                               <DropdownMenuItem onClick={() => handleCopy(getMessageText(message))}>
+                                  <Copy className="mr-2 h-4 w-4" />
+                                  <span>Copy</span>
+                               </DropdownMenuItem>
+                               <DropdownMenuItem onClick={() => handleReply(message)}>
+                                  <CornerUpRight className="mr-2 h-4 w-4" />
+                                  <span>Reply</span>
+                               </DropdownMenuItem>
+                               <DropdownMenuItem>
+                                  <ArrowRight className="mr-2 h-4 w-4" />
+                                  <span>Forward</span>
+                               </DropdownMenuItem>
+                               {isCurrentUser && (
+                                 <>
+                                   <Separator />
+                                   <DropdownMenuItem className="text-destructive" onClick={() => handleDelete(message.id)}>
+                                      <Trash2 className="mr-2 h-4 w-4" />
+                                      <span>Delete</span>
+                                   </DropdownMenuItem>
+                                 </>
+                               )}
+                            </DropdownMenuContent>
+                        </DropdownMenu>
                       </div>
+
                        {isCurrentUser && (
                          <Avatar className="h-8 w-8">
                            <AvatarImage src={sender.avatar} />
@@ -223,6 +303,17 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
       </ScrollArea>
       
       <div className="p-4 border-t">
+         {replyingTo && (
+            <div className="p-2 mb-2 bg-muted rounded-md flex justify-between items-center">
+              <div>
+                <p className="font-bold text-sm">Replying to {users.find(u => u.id === replyingTo.senderId)?.name}</p>
+                <p className="text-xs text-muted-foreground truncate">{getMessageText(replyingTo)}</p>
+              </div>
+              <Button variant="ghost" size="icon" onClick={() => setReplyingTo(null)}>
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+         )}
         <div className="relative">
           <Textarea
             placeholder="Type your message..."
@@ -237,6 +328,7 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
               }
             }}
             disabled={isSending}
+            ref={input => input && replyingTo && input.focus()}
           />
           <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
             <Button variant="ghost" size="icon">
