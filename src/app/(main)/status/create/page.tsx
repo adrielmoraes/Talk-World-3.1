@@ -28,9 +28,9 @@ const backgroundColors = [
 ];
 
 const fonts = [
-    { name: 'Roboto', className: 'font-roboto' },
-    { name: 'Special Elite', className: 'font-special-elite' },
-    { name: 'Lobster', className: 'font-lobster' },
+    { name: 'Sans Serif', className: 'font-sans' },
+    { name: 'Serif', className: 'font-serif' },
+    { name: 'Monospace', className: 'font-mono' },
 ]
 
 export default function CreateStatusPage() {
@@ -97,7 +97,7 @@ export default function CreateStatusPage() {
     setIsLoading(true);
 
     try {
-      let imageToUpload = imagePreview;
+      let imageToUpload: string | null = imagePreview;
 
       // If it's a text status, convert the div to an image
       if (statusMode === 'text' && textStatusRef.current) {
@@ -301,5 +301,3 @@ export default function CreateStatusPage() {
     </div>
   );
 }
-
-    
