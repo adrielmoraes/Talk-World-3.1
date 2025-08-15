@@ -10,7 +10,9 @@ import Image from 'next/image';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth';
-import { statuses } from '@/lib/data';
+import { db, storage } from '@/lib/firebase';
+import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
+import { ref, uploadString, getDownloadURL } from 'firebase/storage';
 
 export default function CreateStatusPage() {
   const router = useRouter();
@@ -57,16 +59,32 @@ export default function CreateStatusPage() {
     setIsLoading(true);
 
     try {
-      // Simulate upload for local testing
-      statuses.unshift({
-        id: `status-${Date.now()}`,
-        userId: userId,
-        image: imagePreview,
-        caption: caption || '',
-        timestamp: new Date(),
-      });
+      // Note: For this to work, you must have security rules in Firebase Storage that allow writes.
+      // Example rule for development (allows any authenticated user to write):
+      // rules_version = '2';
+      // service firebase.storage {
+      //   match /b/{bucket}/o {
+      //     match /statuses/{userId}/{statusId} {
+      //       allow write: if request.auth != null && request.auth.uid == userId;
+      //     }
+      //   }
+      // }
+      const statusId = `status-${Date.now()}`;
+      const storageRef = ref(storage, `statuses/${userId}/${statusId}`);
+      
+      // Upload the image as a data URL (which is what imagePreview is)
+      const uploadResult = await uploadString(storageRef, imagePreview, 'data_url');
+      const downloadURL = await getDownloadURL(uploadResult.ref);
 
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      // Now, save the status metadata to Firestore
+      // Note: Ensure your Firestore security rules allow writes to the 'statuses' collection.
+      await addDoc(collection(db, 'statuses'), {
+        userId,
+        imageUrl: downloadURL,
+        caption: caption || '',
+        timestamp: serverTimestamp(),
+        // Add other fields like privacy settings in the future
+      });
 
       toast({ title: 'Success!', description: 'Your status has been posted.' });
       router.push('/world-marketing');
@@ -74,7 +92,11 @@ export default function CreateStatusPage() {
       
     } catch (error) {
       console.error("Failed to post status", error);
-      toast({ variant: 'destructive', title: 'Error', description: 'Failed to post status.' });
+      toast({ 
+        variant: 'destructive', 
+        title: 'Error', 
+        description: 'Failed to post status. Check console and Firebase security rules.' 
+      });
     } finally {
       setIsLoading(false);
     }
