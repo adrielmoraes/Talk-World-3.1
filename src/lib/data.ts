@@ -57,6 +57,8 @@ export const users: User[] = [
   { id: '3', name: 'Bob', avatar: 'https://placehold.co/100x100.png', language: 'fr', languageFullName: 'French', rating: 4.9, reviews: 213 },
   { id: '4', name: 'Charlie', avatar: 'https://placehold.co/100x100.png', language: 'de', languageFullName: 'German', rating: 4.2, reviews: 45 },
   { id: '5', name: 'Diana', avatar: 'https://placehold.co/100x100.png', language: 'pt', languageFullName: 'Portuguese', rating: 5.0, reviews: 156 },
+  { id: '6', name: 'Test User 1', avatar: 'https://placehold.co/100x100.png', language: 'en', languageFullName: 'English', rating: 4.0, reviews: 10 },
+  { id: '7', name: 'Test User 2', avatar: 'https://placehold.co/100x100.png', language: 'es', languageFullName: 'Spanish', rating: 3.5, reviews: 5 },
 ];
 
 export const chats: Chat[] = [
@@ -82,6 +84,20 @@ export const chats: Chat[] = [
     users: ['1', '4'],
     messages: [
       { id: '1', senderId: '4', text: 'Lunch today?', timestamp: new Date() },
+    ],
+  },
+  {
+    id: '4',
+    users: ['1', '6'],
+    messages: [
+      { id: '1', senderId: '6', text: 'This is a test message.', timestamp: new Date() },
+    ],
+  },
+  {
+    id: '5',
+    users: ['1', '7'],
+    messages: [
+      { id: '1', senderId: '7', text: 'Another test message.', timestamp: new Date() },
     ],
   },
 ];
@@ -155,5 +171,19 @@ export const statuses: StatusUpdate[] = [
     timestamp: new Date(new Date().setHours(new Date().getHours() - 8)),
     isSponsored: true,
     caption: 'Special discount this weekend only.',
+  },
+  {
+    id: '3',
+    userId: '6',
+    image: 'https://placehold.co/600x800.png',
+    timestamp: new Date(new Date().setHours(new Date().getHours() - 2)),
+    caption: 'Test status from Test User 1'
+  },
+  {
+    id: '4',
+    userId: '7',
+    image: 'https://placehold.co/600x800.png',
+    timestamp: new Date(new Date().setHours(new Date().getHours() - 4)),
+    caption: 'Test status from Test User 2'
   },
 ];
