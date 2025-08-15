@@ -13,7 +13,9 @@ export default {
         body: ['Inter', 'sans-serif'],
         headline: ['Inter', 'sans-serif'],
         code: ['monospace'],
-        roboto: ['Roboto', 'sans-serif'],
+        sans: ['sans-serif'],
+        serif: ['serif'],
+        mono: ['monospace'],
       },
       colors: {
         background: 'hsl(var(--background))',
