@@ -113,7 +113,7 @@ export default function LoginPage() {
           </Form>
         </CardContent>
       </Card>
-      <div id="recaptcha-container"></div>
+      <div id="recaptcha-container" className="fixed bottom-4 right-4"></div>
     </div>
   )
 }
