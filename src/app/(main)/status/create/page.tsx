@@ -3,7 +3,7 @@
 
 import { useState, useRef, ChangeEvent, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Smile, Type, Pen, Send, Settings2, UploadCloud, Palette, CaseSensitive } from 'lucide-react';
+import { X, Type, Send, Settings2, UploadCloud, Palette, CaseSensitive } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import Image from 'next/image';
@@ -19,6 +19,7 @@ import { Textarea } from '@/components/ui/textarea';
 
 // Predefined background colors for text statuses
 const backgroundColors = [
+  'bg-fuchsia-700',
   'bg-gradient-to-br from-blue-500 to-purple-600',
   'bg-gradient-to-br from-green-400 to-teal-500',
   'bg-gradient-to-br from-yellow-400 to-orange-500',
@@ -157,6 +158,8 @@ export default function CreateStatusPage() {
   const handleTextToolClick = () => {
     if (statusMode === 'photo') {
         setIsTypingTextOverlay(true);
+    } else {
+        cycleFont();
     }
   }
 
@@ -164,33 +167,23 @@ export default function CreateStatusPage() {
     <div className="fixed inset-0 bg-black text-white flex flex-col h-full w-full">
       {/* Header */}
       <header className="absolute top-0 left-0 right-0 z-20 p-4 flex justify-between items-center bg-gradient-to-b from-black/50 to-transparent">
-        <Button variant="ghost" size="icon" className="rounded-full" onClick={() => router.back()}>
-          <ArrowLeft />
+        <Button variant="ghost" size="icon" className="rounded-full bg-black/30" onClick={() => router.back()}>
+          <X />
         </Button>
         <div className="flex items-center gap-2">
-          <Button variant="ghost" size="icon" className="rounded-full">
-            <Smile />
-          </Button>
-           {statusMode === 'text' && (
-              <Button variant="ghost" size="icon" className="rounded-full" onClick={cycleFont}>
-                <CaseSensitive />
-              </Button>
-            )}
-          <Button variant="ghost" size="icon" className="rounded-full" onClick={handleTextToolClick}>
+          <Button variant="ghost" size="icon" className="rounded-full bg-black/30" onClick={handleTextToolClick}>
             <Type />
           </Button>
-           {statusMode === 'text' && (
-              <Button variant="ghost" size="icon" className="rounded-full" onClick={() => setBgColorIndex(prev => (prev + 1) % backgroundColors.length)}>
-                <Palette />
-              </Button>
-            )}
+          <Button variant="ghost" size="icon" className="rounded-full bg-black/30" onClick={() => setBgColorIndex(prev => (prev + 1) % backgroundColors.length)}>
+            <Palette />
+          </Button>
         </div>
       </header>
 
       {/* Main Content */}
       <main
-        className="flex-1 flex items-center justify-center bg-black"
-        onClick={() => statusMode === 'text' ? {} : !imagePreview && fileInputRef.current?.click()}
+        className="flex-1 flex items-center justify-center"
+        onClick={() => !imagePreview && !textStatus && fileInputRef.current?.click()}
       >
         {statusMode === 'photo' && imagePreview && (
           <>
@@ -215,7 +208,7 @@ export default function CreateStatusPage() {
           </>
         )}
          {statusMode === 'photo' && !imagePreview && (
-            <div className="flex flex-col items-center justify-center text-center p-8 cursor-pointer">
+            <div className="flex flex-col items-center justify-center text-center p-8 cursor-pointer" onClick={() => fileInputRef.current?.click()}>
                 <UploadCloud className="w-16 h-16 mb-4 text-neutral-400" />
                 <h2 className="text-xl font-semibold">Tap to add a photo</h2>
                 <p className="text-neutral-500">Select a photo from your gallery</p>
@@ -233,6 +226,7 @@ export default function CreateStatusPage() {
                          textColor,
                          fonts[fontIndex].className,
                     )}
+                    autoFocus
                 />
              </div>
         )}
@@ -249,42 +243,11 @@ export default function CreateStatusPage() {
       {/* Footer */}
       
         <footer className="absolute bottom-0 left-0 right-0 z-20 p-4 bg-gradient-to-t from-black/50 to-transparent">
-          
-           {statusMode === 'text' && (
-             <div className="flex justify-center items-center gap-2 mb-4">
-                {backgroundColors.map((bg, index) => (
-                    <button 
-                        key={bg} 
-                        onClick={() => setBgColorIndex(index)}
-                        className={cn("w-6 h-6 rounded-full", bg, {
-                            'ring-2 ring-white ring-offset-2 ring-offset-black': bgColorIndex === index
-                        })}
-                        aria-label={`Set background ${index + 1}`}
-                    />
-                ))}
-             </div>
-           )}
-
-          {(imagePreview || textStatus) && (
-            <>
-            { statusMode === 'photo' && !isTypingTextOverlay &&
-                <div className="flex items-center gap-2">
-                    <div className="flex-1 bg-black/30 rounded-full backdrop-blur-sm">
-                        <Input
-                            type="text"
-                            placeholder="Add a caption..."
-                            value={caption}
-                            onChange={(e) => setCaption(e.target.value)}
-                            className="w-full bg-transparent border-none text-white placeholder:text-neutral-300 focus-visible:ring-0 focus-visible:ring-offset-0"
-                        />
-                    </div>
-                </div>
-            }
-
-            <div className={cn("flex items-end justify-between", statusMode === 'photo' ? 'mt-2' : '')}>
-                <Button variant="ghost" size="sm" className="text-xs h-auto px-3 py-1 rounded-full bg-black/30 backdrop-blur-sm">
+          {(imagePreview || textStatus.trim()) && (
+            <div className="flex items-end justify-between">
+                <Button variant="ghost" size="sm" className="text-xs h-auto px-3 py-1 rounded-full bg-black/50 backdrop-blur-sm">
                     <Settings2 className="w-3 h-3 mr-1" />
-                    Status privacy
+                    Status (Contacts)
                 </Button>
                 <Button
                 size="icon"
@@ -295,9 +258,10 @@ export default function CreateStatusPage() {
                 {isLoading ? <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-white"></div> : <Send className="text-white" />}
                 </Button>
             </div>
-            </>
           )}
         </footer>
     </div>
   );
 }
+
+    
