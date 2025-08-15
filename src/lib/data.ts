@@ -5,6 +5,8 @@ export interface User {
   avatar: string;
   language: string; // e.g., 'en', 'es', 'pt-br'
   languageFullName: string; // e.g., 'English', 'Spanish', 'Portuguese'
+  rating?: number;
+  reviews?: number;
 }
 
 export interface Message {
@@ -39,11 +41,11 @@ export interface MarketplaceAd {
 }
 
 export const users: User[] = [
-  { id: '1', name: 'You', avatar: 'https://placehold.co/100x100.png?text=You', language: 'en', languageFullName: 'English' },
-  { id: '2', name: 'Alice', avatar: 'https://placehold.co/100x100.png', language: 'es', languageFullName: 'Spanish' },
-  { id: '3', name: 'Bob', avatar: 'https://placehold.co/100x100.png', language: 'fr', languageFullName: 'French' },
-  { id: '4', name: 'Charlie', avatar: 'https://placehold.co/100x100.png', language: 'de', languageFullName: 'German' },
-  { id: '5', name: 'Diana', avatar: 'https://placehold.co/100x100.png', language: 'pt', languageFullName: 'Portuguese' },
+  { id: '1', name: 'You', avatar: 'https://placehold.co/100x100.png?text=You', language: 'en', languageFullName: 'English', rating: 4.8, reviews: 120 },
+  { id: '2', name: 'Alice', avatar: 'https://placehold.co/100x100.png', language: 'es', languageFullName: 'Spanish', rating: 4.5, reviews: 88 },
+  { id: '3', name: 'Bob', avatar: 'https://placehold.co/100x100.png', language: 'fr', languageFullName: 'French', rating: 4.9, reviews: 213 },
+  { id: '4', name: 'Charlie', avatar: 'https://placehold.co/100x100.png', language: 'de', languageFullName: 'German', rating: 4.2, reviews: 45 },
+  { id: '5', name: 'Diana', avatar: 'https://placehold.co/100x100.png', language: 'pt', languageFullName: 'Portuguese', rating: 5.0, reviews: 156 },
 ];
 
 export const chats: Chat[] = [

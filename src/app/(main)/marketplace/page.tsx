@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
+import { Star } from 'lucide-react';
 
 export default function MarketplacePage() {
   const [searchQuery, setSearchQuery] = useState('');
@@ -75,7 +76,7 @@ export default function MarketplacePage() {
                     <p className="text-2xl font-bold text-primary mb-4">${ad.price.toFixed(2)}</p>
                   </div>
                 </CardContent>
-                <CardFooter className="p-4 bg-muted/50">
+                <CardFooter className="p-4 bg-muted/50 flex justify-between items-center">
                    {seller && (
                     <div className="flex items-center gap-2 text-sm">
                       <Avatar className="h-8 w-8">
@@ -84,6 +85,13 @@ export default function MarketplacePage() {
                       </Avatar>
                       <span>{seller.name}</span>
                     </div>
+                   )}
+                   {seller?.rating && (
+                     <div className="flex items-center gap-1 text-sm">
+                       <Star className="w-4 h-4 text-yellow-500 fill-yellow-500" />
+                       <span className="font-semibold">{seller.rating.toFixed(1)}</span>
+                       <span className="text-muted-foreground">({seller.reviews})</span>
+                     </div>
                    )}
                 </CardFooter>
               </Card>

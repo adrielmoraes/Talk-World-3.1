@@ -2,7 +2,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { marketplaceAds, users } from "@/lib/data";
-import { Edit } from "lucide-react";
+import { Edit, Star } from "lucide-react";
 import Image from "next/image";
 
 export default function ProfilePage() {
@@ -16,7 +16,7 @@ export default function ProfilePage() {
   return (
     <div className="p-4 sm:p-6 space-y-6">
       <Card>
-        <CardHeader className="flex flex-row items-center gap-4">
+        <CardHeader className="flex flex-row items-start gap-4">
           <Avatar className="h-24 w-24">
             <AvatarImage src={user.avatar} alt={user.name} />
             <AvatarFallback>{user.name.substring(0, 2)}</AvatarFallback>
@@ -24,7 +24,17 @@ export default function ProfilePage() {
           <div className="flex-1">
             <CardTitle className="text-3xl">{user.name}</CardTitle>
             <CardDescription>john.doe@example.com</CardDescription>
-            <Button variant="outline" size="sm" className="mt-2">
+            {user.rating && (
+                <div className="flex items-center gap-2 mt-2 text-yellow-500">
+                    {Array.from({ length: 5 }).map((_, i) => (
+                        <Star key={i} className={`w-5 h-5 ${i < Math.round(user.rating!) ? 'fill-current' : 'fill-muted stroke-muted-foreground'}`} />
+                    ))}
+                     <span className="text-muted-foreground text-sm ml-2">
+                        {user.rating.toFixed(1)} ({user.reviews} reviews)
+                     </span>
+                </div>
+            )}
+            <Button variant="outline" size="sm" className="mt-4">
               <Edit className="mr-2 h-4 w-4" />
               Edit Profile
             </Button>
