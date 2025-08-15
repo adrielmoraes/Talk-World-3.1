@@ -1,6 +1,7 @@
+
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import type { Chat } from '@/lib/data'
 import { users } from '@/lib/data'
 import { cn } from '@/lib/utils'
@@ -38,6 +39,11 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
   const [translation, setTranslation] = useState<SuggestTranslationOutput | null>(null)
   const [isTranslating, setIsTranslating] = useState(false)
   const { toast } = useToast()
+  const [isMounted, setIsMounted] = useState(false);
+
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
   
   const currentUserId = '1'
   const otherUser = users.find(u => u.id === chat.users.find(id => id !== currentUserId))!
@@ -87,13 +93,19 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
   
   const groupedMessages: { [key: string]: typeof messages } = messages.reduce((acc, message) => {
     const messageDate = new Date(message.timestamp);
-    const formattedDate = formatDate(messageDate);
+    const formattedDate = isMounted ? formatDate(messageDate) : '';
     if (!acc[formattedDate]) {
       acc[formattedDate] = [];
     }
-    acc[formattedDate].push(message);
+    if (isMounted) {
+      acc[formattedDate].push(message);
+    }
     return acc;
   }, {} as { [key: string]: typeof messages });
+
+  if (!isMounted) {
+    return null;
+  }
 
   return (
     <div className="flex flex-col h-full">
