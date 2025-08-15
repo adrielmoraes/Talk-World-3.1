@@ -57,6 +57,39 @@ Output whether or not the ad is approved, and then provide specific feedback on 
 Please adhere to the output schema format.`,
 });
 
+const SecondaryModerationInputSchema = ModerateAdInputSchema.extend({
+    initialDecision: ModerateAdOutputSchema,
+});
+
+const secondaryModerationPrompt = ai.definePrompt({
+    name: 'secondaryModerationPrompt',
+    input: { schema: SecondaryModerationInputSchema },
+    output: { schema: ModerateAdOutputSchema },
+    prompt: `You are a senior AI ad moderation manager for the TalkFast marketplace.
+Your job is to review the initial decision made by another AI moderator and make the final call.
+You can override the initial decision if you disagree with it, and you should refine the feedback to be as clear and helpful as possible.
+
+Here is the original ad data:
+Ad Title: {{{adTitle}}}
+Ad Description: {{{adDescription}}}
+Ad Category: {{{adCategory}}}
+Ad Price: {{{adPrice}}}
+Ad Image: {{media url=adImage}}
+
+Here is the initial moderation decision:
+Initial Approval: {{{initialDecision.isApproved}}}
+Initial Feedback: {{{initialDecision.feedback}}}
+
+Review the initial decision and provide the final approval status and feedback.
+Your feedback should be constructive and help the user understand how to comply with the platform's guidelines:
+1. Legal products/services only.
+2. No misleading or deceptive ads.
+3. No offensive or discriminatory content.
+4. Clear and relevant image.
+
+Provide a final, definitive decision. Adhere to the output schema format.`
+});
+
 const moderateAdFlow = ai.defineFlow(
   {
     name: 'moderateAdFlow',
@@ -64,7 +97,20 @@ const moderateAdFlow = ai.defineFlow(
     outputSchema: ModerateAdOutputSchema,
   },
   async input => {
-    const {output} = await moderateAdPrompt(input);
-    return output!;
+    // First moderation step
+    const initialResult = await moderateAdPrompt(input);
+    const initialDecision = initialResult.output;
+
+    if (!initialDecision) {
+        throw new Error('Initial moderation failed to produce a result.');
+    }
+
+    // Second moderation step (manager review)
+    const finalResult = await secondaryModerationPrompt({
+        ...input,
+        initialDecision: initialDecision,
+    });
+    
+    return finalResult.output!;
   }
 );
