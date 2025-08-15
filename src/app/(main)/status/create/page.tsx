@@ -51,6 +51,7 @@ export default function CreateStatusPage() {
   const textStatusRef = useRef<HTMLDivElement>(null);
   
   const [isTypingTextOverlay, setIsTypingTextOverlay] = useState(false);
+  const [textBgStyle, setTextBgStyle] = useState(0); // 0: transparent, 1: solid bg
 
   const statusMode = imagePreview ? 'photo' : 'text';
 
@@ -105,6 +106,14 @@ export default function CreateStatusPage() {
         imageToUpload = await toPng(textStatusRef.current, { quality: 0.95 });
       }
 
+      if (statusMode === 'photo' && caption && textStatusRef.current) {
+        const fullStatusNode = document.getElementById('status-preview-container');
+        if (fullStatusNode) {
+          imageToUpload = await toPng(fullStatusNode, { quality: 0.95 });
+        }
+      }
+
+
       if (!imageToUpload) {
         throw new Error('Could not generate or find image for status.');
       }
@@ -112,28 +121,15 @@ export default function CreateStatusPage() {
       const statusId = `status-${Date.now()}`;
       const storageRef = ref(storage, `statuses/${userId}/${statusId}`);
       
-      // For demonstration purposes, we will add a placeholder rule comment.
-      // In a real scenario, you must configure security rules in your Firebase console.
-      // Example rule for Firebase Storage:
-      // rules_version = '2';
-      // service firebase.storage {
-      //   match /b/{bucket}/o {
-      //     match /statuses/{userId}/{statusId} {
-      //       allow write: if request.auth != null && request.auth.uid == userId;
-      //       allow read; // Or more restrictive read access
-      //     }
-      //   }
-      // }
-      
       const uploadResult = await uploadString(storageRef, imageToUpload, 'data_url');
       const downloadURL = await getDownloadURL(uploadResult.ref);
 
       await addDoc(collection(db, 'statuses'), {
         userId,
         imageUrl: downloadURL,
-        caption: statusMode === 'photo' ? caption : textStatus, // For text mode, caption is the text itself
+        caption: statusMode === 'photo' ? caption : textStatus, 
         timestamp: serverTimestamp(),
-        type: statusMode, // store the type of status
+        type: statusMode, 
       });
 
       toast({ title: 'Success!', description: 'Your status has been posted.' });
@@ -155,6 +151,10 @@ export default function CreateStatusPage() {
     setFontIndex(prev => (prev + 1) % fonts.length);
   };
 
+  const cycleTextBg = () => {
+      setTextBgStyle(prev => (prev + 1) % 2);
+  }
+
   const handleTextToolClick = () => {
     if (statusMode === 'photo') {
         setIsTypingTextOverlay(true);
@@ -162,6 +162,10 @@ export default function CreateStatusPage() {
         cycleFont();
     }
   }
+  
+  const captionContainerStyle = textBgStyle === 1
+        ? cn('bg-black/70 px-4 py-2 rounded-lg', backgroundColors[bgColorIndex])
+        : 'bg-transparent';
 
   return (
     <div className="fixed inset-0 bg-black text-white flex flex-col h-full w-full">
@@ -171,6 +175,11 @@ export default function CreateStatusPage() {
           <X />
         </Button>
         <div className="flex items-center gap-2">
+           {isTypingTextOverlay && (
+              <Button variant="ghost" size="icon" className="rounded-full bg-black/30" onClick={cycleTextBg}>
+                <CaseSensitive />
+              </Button>
+           )}
           <Button variant="ghost" size="icon" className="rounded-full bg-black/30" onClick={handleTextToolClick}>
             <Type />
           </Button>
@@ -182,7 +191,8 @@ export default function CreateStatusPage() {
 
       {/* Main Content */}
       <main
-        className="flex-1 flex items-center justify-center"
+        id="status-preview-container"
+        className="flex-1 flex items-center justify-center relative"
         onClick={() => !imagePreview && !textStatus && fileInputRef.current?.click()}
       >
         {statusMode === 'photo' && imagePreview && (
@@ -193,16 +203,22 @@ export default function CreateStatusPage() {
               layout="fill"
               className="object-contain"
             />
-            {isTypingTextOverlay && (
-                <div className="absolute inset-0 flex items-center justify-center p-8 bg-black/50">
-                     <Textarea
-                        placeholder="Type something..."
-                        value={caption}
-                        onChange={(e) => setCaption(e.target.value)}
-                        className="w-full text-center text-2xl font-bold bg-transparent border-none text-white focus-visible:ring-0 focus-visible:ring-offset-0 resize-none"
-                        onBlur={() => setIsTypingTextOverlay(false)}
-                        autoFocus
-                    />
+            {(isTypingTextOverlay || caption) && (
+                <div ref={textStatusRef} className={cn("absolute inset-0 flex items-center justify-center p-8", isTypingTextOverlay ? 'bg-black/50' : '')}>
+                     <div className={captionContainerStyle}>
+                        <Textarea
+                            placeholder={isTypingTextOverlay ? "Type something..." : ""}
+                            value={caption}
+                            onChange={(e) => setCaption(e.target.value)}
+                            className={cn(
+                                "w-full text-center text-2xl font-bold bg-transparent border-none focus-visible:ring-0 focus-visible:ring-offset-0 resize-none",
+                                textColor,
+                                fonts[fontIndex].className
+                            )}
+                            onBlur={() => setIsTypingTextOverlay(false)}
+                            autoFocus={isTypingTextOverlay}
+                        />
+                     </div>
                 </div>
             )}
           </>
@@ -263,5 +279,7 @@ export default function CreateStatusPage() {
     </div>
   );
 }
+
+    
 
     
