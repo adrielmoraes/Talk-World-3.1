@@ -38,6 +38,7 @@ export interface MarketplaceAd {
   category: string;
   image: string;
   sellerId: string;
+  isSponsored?: boolean;
 }
 
 export const users: User[] = [
@@ -84,6 +85,7 @@ export const marketplaceAds: MarketplaceAd[] = [
     category: 'Fashion',
     image: 'https://placehold.co/400x300.png',
     sellerId: '2',
+    isSponsored: true,
   },
   {
     id: '2',
@@ -111,5 +113,6 @@ export const marketplaceAds: MarketplaceAd[] = [
     category: 'Other',
     image: 'https://placehold.co/400x300.png',
     sellerId: '5',
+    isSponsored: true,
   },
 ];

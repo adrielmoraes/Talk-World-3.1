@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { Star } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
 export default function MarketplacePage() {
   const [searchQuery, setSearchQuery] = useState('');
@@ -19,11 +20,18 @@ export default function MarketplacePage() {
   const categories = [...new Set(marketplaceAds.map(ad => ad.category))];
 
   const filteredAds = useMemo(() => {
-    return marketplaceAds.filter(ad => {
+    const filtered = marketplaceAds.filter(ad => {
       const matchesCategory = selectedCategory === 'all' || ad.category.toLowerCase() === selectedCategory;
       const matchesSearch = ad.title.toLowerCase().includes(searchQuery.toLowerCase());
       return matchesCategory && matchesSearch;
     });
+
+    // Separate sponsored from non-sponsored ads
+    const sponsored = filtered.filter(ad => ad.isSponsored);
+    const notSponsored = filtered.filter(ad => !ad.isSponsored);
+
+    // Show sponsored ads first
+    return [...sponsored, ...notSponsored];
   }, [searchQuery, selectedCategory]);
 
   return (
@@ -58,8 +66,17 @@ export default function MarketplacePage() {
           filteredAds.map(ad => {
             const seller = users.find(u => u.id === ad.sellerId);
             return (
-              <Card key={ad.id} className="flex flex-col overflow-hidden">
-                <CardHeader className="p-0">
+              <Card key={ad.id} className={cn(
+                "flex flex-col overflow-hidden transition-shadow hover:shadow-lg",
+                ad.isSponsored && "border-primary border-2 shadow-primary/20"
+              )}>
+                <CardHeader className="p-0 relative">
+                  {ad.isSponsored && (
+                    <Badge className="absolute top-2 right-2 bg-primary text-primary-foreground z-10">
+                      <Star className="w-3 h-3 mr-1" />
+                      Sponsored
+                    </Badge>
+                  )}
                   <Image
                     src={ad.image}
                     alt={ad.title}
