@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import {
   MessageSquare,
   Users,
@@ -12,6 +12,7 @@ import {
   PlusCircle,
   User,
   PanelLeft,
+  LogOut,
 } from 'lucide-react'
 import {
   SidebarProvider,
@@ -31,9 +32,31 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from '@/components/ui/sheet'
+import { AuthProvider, useAuth } from '@/hooks/use-auth'
 
-export default function MainLayout({ children }: { children: ReactNode }) {
+function MainLayoutContent({ children }: { children: ReactNode }) {
   const pathname = usePathname()
+  const router = useRouter()
+  const { user, loading, logout } = useAuth()
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-screen">
+        <div className="text-lg">Loading...</div>
+      </div>
+    )
+  }
+
+  if (!user) {
+    router.push('/login')
+    return null
+  }
+
+  const handleLogout = async () => {
+    await logout();
+    router.push('/login');
+  };
+
 
   return (
     <SidebarProvider>
@@ -118,18 +141,18 @@ export default function MainLayout({ children }: { children: ReactNode }) {
                     <DropdownMenuTrigger asChild>
                       <Button variant="outline" className="w-full justify-start gap-2">
                           <Avatar className="h-7 w-7">
-                            <AvatarImage src="https://placehold.co/40x40.png" alt="@shadcn" data-ai-hint="male avatar" />
-                            <AvatarFallback>JD</AvatarFallback>
+                            <AvatarImage src={user.photoURL || "https://placehold.co/40x40.png"} alt="User avatar" data-ai-hint="male avatar" />
+                            <AvatarFallback>{user.displayName ? user.displayName.substring(0,2) : 'U'}</AvatarFallback>
                           </Avatar>
-                          <span className="truncate">John Doe</span>
+                          <span className="truncate">{user.displayName || 'User'}</span>
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent className="w-56" align="end" forceMount>
                       <DropdownMenuLabel className="font-normal">
                         <div className="flex flex-col space-y-1">
-                          <p className="text-sm font-medium leading-none">John Doe</p>
+                          <p className="text-sm font-medium leading-none">{user.displayName || 'User'}</p>
                           <p className="text-xs leading-none text-muted-foreground">
-                            john.doe@example.com
+                            {user.phoneNumber}
                           </p>
                         </div>
                       </DropdownMenuLabel>
@@ -145,9 +168,9 @@ export default function MainLayout({ children }: { children: ReactNode }) {
                         <span>Settings</span>
                       </DropdownMenuItem>
                       <DropdownMenuSeparator />
-                       <DropdownMenuItem>
-                        <LifeBuoy className="mr-2 h-4 w-4" />
-                        <span>Help</span>
+                       <DropdownMenuItem onClick={handleLogout}>
+                        <LogOut className="mr-2 h-4 w-4" />
+                        <span>Logout</span>
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
@@ -217,5 +240,13 @@ export default function MainLayout({ children }: { children: ReactNode }) {
         </div>
       </div>
     </SidebarProvider>
+  )
+}
+
+export default function MainLayout({ children }: { children: ReactNode }) {
+  return (
+    <AuthProvider>
+      <MainLayoutContent>{children}</MainLayoutContent>
+    </AuthProvider>
   )
 }

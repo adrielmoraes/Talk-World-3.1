@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation'
 
 export default function Home() {
-  redirect('/chat')
+  // Redirect to login instead of chat
+  redirect('/login')
 }
