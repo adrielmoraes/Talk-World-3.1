@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -36,23 +36,35 @@ export default function LoginPage() {
     resolver: zodResolver(loginFormSchema),
     defaultValues: { phoneNumber: '' },
   })
-
-  const generateRecaptcha = () => {
+  
+  useEffect(() => {
     if (!window.recaptchaVerifier) {
+      // The container must be visible.
       window.recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
         'size': 'invisible',
         'callback': (response: any) => {
           // reCAPTCHA solved, allow signInWithPhoneNumber.
+          console.log("reCAPTCHA solved");
         }
       });
     }
-  }
+  }, []);
+
 
   const onSubmit = async (data: LoginFormValues) => {
     setIsLoading(true)
-    generateRecaptcha()
     
-    let appVerifier = window.recaptchaVerifier!;
+    if (!window.recaptchaVerifier) {
+        toast({
+            variant: 'destructive',
+            title: 'Error',
+            description: 'reCAPTCHA not initialized. Please refresh the page.',
+        });
+        setIsLoading(false);
+        return;
+    }
+
+    const appVerifier = window.recaptchaVerifier!;
     
     // Format phone number to E.164 format
     const phoneNumberE164 = `+${data.phoneNumber.replace(/\D/g, '')}`
@@ -73,10 +85,8 @@ export default function LoginPage() {
         description: error.message || 'Failed to send verification code. Please try again.',
       })
       // Reset reCAPTCHA if it fails
-      window.recaptchaVerifier?.render().then(widgetId => {
-        // @ts-ignore
-        grecaptcha.reset(widgetId);
-      });
+      // @ts-ignore
+      window.recaptchaVerifier.render().then(widgetId => grecaptcha.reset(widgetId));
     } finally {
       setIsLoading(false)
     }
@@ -113,7 +123,7 @@ export default function LoginPage() {
           </Form>
         </CardContent>
       </Card>
-      <div id="recaptcha-container" className="fixed bottom-4 right-4"></div>
+      <div id="recaptcha-container"></div>
     </div>
   )
 }
