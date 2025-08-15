@@ -13,6 +13,7 @@ import {
   User,
   PanelLeft,
   LogOut,
+  Image as ImageIcon,
 } from 'lucide-react'
 import {
   SidebarProvider,
@@ -87,6 +88,17 @@ function MainLayoutContent({ children }: { children: ReactNode }) {
                   </Link>
                 </SidebarMenuButton>
                 <SidebarMenuBadge>12</SidebarMenuBadge>
+              </SidebarMenuItem>
+               <SidebarMenuItem>
+                <SidebarMenuButton
+                  asChild
+                  isActive={pathname.startsWith('/status')}
+                >
+                  <Link href="/status">
+                    <ImageIcon />
+                    <span>Status</span>
+                  </Link>
+                </SidebarMenuButton>
               </SidebarMenuItem>
               <SidebarMenuItem>
                 <SidebarMenuButton
@@ -205,6 +217,13 @@ function MainLayoutContent({ children }: { children: ReactNode }) {
                   >
                     <MessageSquare className="h-5 w-5" />
                     Chats
+                  </Link>
+                  <Link
+                    href="/status"
+                    className="flex items-center gap-4 px-2.5 text-muted-foreground hover:text-foreground"
+                  >
+                    <ImageIcon className="h-5 w-5" />
+                    Status
                   </Link>
                   <Link
                     href="/contacts"

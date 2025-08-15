@@ -41,6 +41,16 @@ export interface MarketplaceAd {
   isSponsored?: boolean;
 }
 
+export interface StatusUpdate {
+  id: string;
+  userId: string;
+  image: string;
+  timestamp: Date;
+  isSponsored?: boolean;
+  caption?: string;
+}
+
+
 export const users: User[] = [
   { id: '1', name: 'You', avatar: 'https://placehold.co/100x100.png?text=You', language: 'en', languageFullName: 'English', rating: 4.8, reviews: 120 },
   { id: '2', name: 'Alice', avatar: 'https://placehold.co/100x100.png', language: 'es', languageFullName: 'Spanish', rating: 4.5, reviews: 88 },
@@ -114,5 +124,36 @@ export const marketplaceAds: MarketplaceAd[] = [
     image: 'https://placehold.co/400x300.png',
     sellerId: '5',
     isSponsored: true,
+  },
+];
+
+export const statuses: StatusUpdate[] = [
+  {
+    id: '1',
+    userId: '2',
+    image: 'https://placehold.co/600x800.png',
+    timestamp: new Date(new Date().setHours(new Date().getHours() - 1)),
+  },
+  {
+    id: '2',
+    userId: '3',
+    image: 'https://placehold.co/600x800.png',
+    timestamp: new Date(new Date().setHours(new Date().getHours() - 3)),
+  },
+  {
+    id: 'sponsored-1',
+    userId: '4', // This user could be a brand or just another user
+    image: 'https://placehold.co/600x800.png',
+    timestamp: new Date(new Date().setHours(new Date().getHours() - 5)),
+    isSponsored: true,
+    caption: 'Check out our new summer collection!',
+  },
+    {
+    id: 'sponsored-2',
+    userId: '5', // This user could be a brand or just another user
+    image: 'https://placehold.co/600x800.png',
+    timestamp: new Date(new Date().setHours(new Date().getHours() - 8)),
+    isSponsored: true,
+    caption: 'Special discount this weekend only.',
   },
 ];
