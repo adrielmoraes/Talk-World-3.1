@@ -1,4 +1,3 @@
-
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
@@ -53,11 +52,11 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const [recordingTime, setRecordingTime] = useState(0);
   const recordingIntervalRef = useRef<NodeJS.Timeout | null>(null);
-  const { userId } = useAuth();
+  const { user } = useAuth();
   
-  const currentUserId = userId;
-  const currentUser = users.find(u => u.id === currentUserId) || { id: userId || '', name: 'You', avatar: '', language: 'en', languageFullName: 'English' };
-  const otherUser = users.find(u => u.id === chat.users.find(id => id !== currentUserId))!
+  const currentUserId = user?.uid;
+  const currentUser = users.find(u => u.id === '1') || { id: user?.uid || '', name: 'You', avatar: '', language: 'en', languageFullName: 'English' };
+  const otherUser = users.find(u => u.id === chat.users.find(id => id !== '1'))!
 
   useEffect(() => {
     setIsMounted(true);

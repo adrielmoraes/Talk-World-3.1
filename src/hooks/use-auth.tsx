@@ -33,8 +33,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         setUser(user);
         // For testing purposes, we'll associate the logged-in user with the first user in our mock data.
         // In a real app, you would fetch the user profile from your database using user.uid.
-        const mockUserId = users[0].id; 
-        setUserId(mockUserId);
+        // We now use the actual firebase uid for uniqueness, but associate with mock data '1' for demo.
+        setUserId(user.uid);
       } else {
         setUser(null);
         setUserId(null);
