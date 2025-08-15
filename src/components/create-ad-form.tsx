@@ -37,6 +37,9 @@ export default function CreateAdForm() {
       price: 0,
     },
   })
+  
+  const { register } = form;
+  const imageField = register("image");
 
   const handleImageChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -152,26 +155,20 @@ export default function CreateAdForm() {
               )}
             />
           </div>
-          <FormField
-            control={form.control}
-            name="image"
-            render={({ field: { onChange, onBlur, name, ref } }) => (
-              <FormItem>
-                <FormLabel>Product Image</FormLabel>
-                <FormControl>
-                  <Input type="file" accept="image/*" onChange={e => {
-                      onChange(e.target.files)
-                      handleImageChange(e)
-                    }} 
-                    onBlur={onBlur}
-                    name={name}
-                    ref={ref}
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
+          <FormItem>
+            <FormLabel>Product Image</FormLabel>
+            <FormControl>
+                <Input type="file" accept="image/*" 
+                  {...imageField}
+                  onChange={e => {
+                    imageField.onChange(e); // react-hook-form's change event
+                    handleImageChange(e); // your change event
+                  }}
+                />
+            </FormControl>
+            <FormMessage>{form.formState.errors.image?.message as string}</FormMessage>
+          </FormItem>
+          
           {imagePreview && (
             <div className="mt-4">
               <Image src={imagePreview} alt="Image preview" width={200} height={200} className="rounded-lg object-cover" />
