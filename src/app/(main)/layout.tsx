@@ -70,7 +70,7 @@ function MainLayoutContent({ children }: { children: ReactNode }) {
               </div>
               <div className="flex flex-col">
                 <h2 className="text-lg font-semibold tracking-tight">
-                  TalkFast
+                  Talk World
                 </h2>
               </div>
             </div>
@@ -92,11 +92,11 @@ function MainLayoutContent({ children }: { children: ReactNode }) {
                <SidebarMenuItem>
                 <SidebarMenuButton
                   asChild
-                  isActive={pathname.startsWith('/status')}
+                  isActive={pathname.startsWith('/world-marketing')}
                 >
-                  <Link href="/status">
+                  <Link href="/world-marketing">
                     <ImageIcon />
-                    <span>Status</span>
+                    <span>World Marketing</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -209,7 +209,7 @@ function MainLayoutContent({ children }: { children: ReactNode }) {
                     className="group flex h-10 w-10 shrink-0 items-center justify-center gap-2 rounded-full bg-primary text-lg font-semibold text-primary-foreground md:text-base"
                   >
                     <MessageSquare className="h-5 w-5 transition-all group-hover:scale-110" />
-                    <span className="sr-only">TalkFast</span>
+                    <span className="sr-only">Talk World</span>
                   </Link>
                   <Link
                     href="/chat"
@@ -219,11 +219,11 @@ function MainLayoutContent({ children }: { children: ReactNode }) {
                     Chats
                   </Link>
                   <Link
-                    href="/status"
+                    href="/world-marketing"
                     className="flex items-center gap-4 px-2.5 text-muted-foreground hover:text-foreground"
                   >
                     <ImageIcon className="h-5 w-5" />
-                    Status
+                    World Marketing
                   </Link>
                   <Link
                     href="/contacts"
