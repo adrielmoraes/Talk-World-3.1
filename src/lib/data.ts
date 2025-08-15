@@ -86,18 +86,18 @@ export const chats: Chat[] = [
       { id: '1', senderId: '4', text: 'Lunch today?', timestamp: new Date() },
     ],
   },
-  {
+   {
     id: '4',
     users: ['1', '6'],
     messages: [
-      { id: '1', senderId: '6', text: 'This is a test message.', timestamp: new Date() },
+      { id: 'msg1_chat4', senderId: '6', text: 'This is a test message from Test User 1.', timestamp: new Date() },
     ],
   },
   {
     id: '5',
     users: ['1', '7'],
     messages: [
-      { id: '1', senderId: '7', text: 'Another test message.', timestamp: new Date() },
+      { id: 'msg1_chat5', senderId: '7', text: 'Another test message from Test User 2.', timestamp: new Date() },
     ],
   },
 ];
@@ -141,6 +141,15 @@ export const marketplaceAds: MarketplaceAd[] = [
     sellerId: '5',
     isSponsored: true,
   },
+  {
+    id: 'ad_user1_1',
+    title: 'Old Camera',
+    description: 'An old camera for sale.',
+    price: 50.00,
+    category: 'Electronics',
+    image: 'https://placehold.co/400x300.png',
+    sellerId: '1'
+  }
 ];
 
 export const statuses: StatusUpdate[] = [
@@ -173,14 +182,14 @@ export const statuses: StatusUpdate[] = [
     caption: 'Special discount this weekend only.',
   },
   {
-    id: '3',
+    id: 'status_user6_1',
     userId: '6',
     image: 'https://placehold.co/600x800.png',
     timestamp: new Date(new Date().setHours(new Date().getHours() - 2)),
     caption: 'Test status from Test User 1'
   },
   {
-    id: '4',
+    id: 'status_user7_1',
     userId: '7',
     image: 'https://placehold.co/600x800.png',
     timestamp: new Date(new Date().setHours(new Date().getHours() - 4)),

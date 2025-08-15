@@ -1,3 +1,4 @@
+
 'use client'
 
 import { useState, useEffect, useRef } from 'react'
@@ -52,11 +53,11 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const [recordingTime, setRecordingTime] = useState(0);
   const recordingIntervalRef = useRef<NodeJS.Timeout | null>(null);
-  const { user } = useAuth();
+  const { user, userId } = useAuth();
   
-  const currentUserId = user?.uid;
+  const currentUserId = userId;
   const currentUser = users.find(u => u.id === '1') || { id: user?.uid || '', name: 'You', avatar: '', language: 'en', languageFullName: 'English' };
-  const otherUser = users.find(u => u.id === chat.users.find(id => id !== '1'))!
+  const otherUser = users.find(u => u.id === chat.users.find(id => id !== currentUser.id))!
 
   useEffect(() => {
     setIsMounted(true);
@@ -274,7 +275,7 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
   };
 
   const wasTranslated = (message: Message) => {
-     return !message.isVoiceMessage && message.senderId !== currentUser.id && message.translations?.[currentUser.language] && message.translations?.[currentUser.language] !== message.text;
+     return !message.isVoiceMessage && message.senderId !== currentUserId && message.translations?.[currentUser.language] && message.translations?.[currentUser.language] !== message.text;
   }
 
 
