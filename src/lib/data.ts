@@ -2,6 +2,8 @@ export interface User {
   id: string;
   name: string;
   avatar: string;
+  language: string; // e.g., 'en', 'es', 'pt-br'
+  languageFullName: string; // e.g., 'English', 'Spanish', 'Portuguese'
 }
 
 export interface Message {
@@ -9,6 +11,7 @@ export interface Message {
   senderId: string;
   text: string;
   timestamp: Date;
+  translations?: Record<string, string>;
 }
 
 export interface Chat {
@@ -28,11 +31,11 @@ export interface MarketplaceAd {
 }
 
 export const users: User[] = [
-  { id: '1', name: 'You', avatar: 'https://placehold.co/100x100.png?text=You' },
-  { id: '2', name: 'Alice', avatar: 'https://placehold.co/100x100.png' },
-  { id: '3', name: 'Bob', avatar: 'https://placehold.co/100x100.png' },
-  { id: '4', name: 'Charlie', avatar: 'https://placehold.co/100x100.png' },
-  { id: '5', name: 'Diana', avatar: 'https://placehold.co/100x100.png' },
+  { id: '1', name: 'You', avatar: 'https://placehold.co/100x100.png?text=You', language: 'en', languageFullName: 'English' },
+  { id: '2', name: 'Alice', avatar: 'https://placehold.co/100x100.png', language: 'es', languageFullName: 'Spanish' },
+  { id: '3', name: 'Bob', avatar: 'https://placehold.co/100x100.png', language: 'fr', languageFullName: 'French' },
+  { id: '4', name: 'Charlie', avatar: 'https://placehold.co/100x100.png', language: 'de', languageFullName: 'German' },
+  { id: '5', name: 'Diana', avatar: 'https://placehold.co/100x100.png', language: 'pt', languageFullName: 'Portuguese' },
 ];
 
 export const chats: Chat[] = [

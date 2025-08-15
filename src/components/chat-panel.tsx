@@ -8,15 +8,15 @@ import { cn } from '@/lib/utils'
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar'
 import { Button } from './ui/button'
 import { Textarea } from './ui/textarea'
-import { Paperclip, Send, Languages, Sparkles, Loader2, Check } from 'lucide-react'
-import { suggestTranslation, SuggestTranslationOutput } from '@/ai/flows/real-time-translation-suggestions'
+import { Paperclip, Send, Languages, Sparkles, Loader2, Info } from 'lucide-react'
+import { suggestTranslation } from '@/ai/flows/real-time-translation-suggestions'
 import { useToast } from '@/hooks/use-toast'
 import { ScrollArea } from './ui/scroll-area'
-import { Card, CardContent } from './ui/card'
 import { Separator } from './ui/separator'
 import { db } from '@/lib/firebase'
 import { collection, addDoc, query, orderBy, onSnapshot, Timestamp } from 'firebase/firestore'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from './ui/dropdown-menu'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './ui/tooltip'
+
 
 interface ChatPanelProps {
   chat: Chat
@@ -36,24 +36,17 @@ function formatDate(date: Date) {
   return date.toLocaleDateString();
 }
 
-const languages = [
-    { code: 'es', name: 'Spanish' },
-    { code: 'fr', name: 'French' },
-    { code: 'de', name: 'German' },
-    { code: 'pt', name: 'Portuguese' },
-    { code: 'ja', name: 'Japanese' },
-]
-
 export default function ChatPanel({ chat }: ChatPanelProps) {
   const [messages, setMessages] = useState<Message[]>([])
   const [input, setInput] = useState('')
-  const [translation, setTranslation] = useState<SuggestTranslationOutput | null>(null)
-  const [isTranslating, setIsTranslating] = useState(false)
+  const [isSending, setIsSending] = useState(false);
   const { toast } = useToast()
   const [isMounted, setIsMounted] = useState(false);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
-  const [targetLanguage, setTargetLanguage] = useState('es');
-
+  
+  const currentUserId = '1'
+  const currentUser = users.find(u => u.id === currentUserId)!
+  const otherUser = users.find(u => u.id === chat.users.find(id => id !== currentUserId))!
 
   useEffect(() => {
     setIsMounted(true);
@@ -68,6 +61,7 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
           senderId: data.senderId,
           text: data.text,
           timestamp: (data.timestamp as Timestamp).toDate(),
+          translations: data.translations,
         });
       });
       setMessages(newMessages);
@@ -85,52 +79,59 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
     }
   }, [messages]);
 
-  const currentUserId = '1'
-  const otherUser = users.find(u => u.id === chat.users.find(id => id !== currentUserId))!
-
-  const handleTranslate = async () => {
-    if (!input.trim()) return;
-    setIsTranslating(true);
-    setTranslation(null);
-    try {
-        const targetLangName = languages.find(l => l.code === targetLanguage)?.name || 'Spanish'
-      const result = await suggestTranslation({
-        text: input,
-        sourceLanguage: 'English',
-        targetLanguage: targetLangName,
-      });
-      setTranslation(result);
-    } catch (error) {
-      console.error('Translation failed:', error);
-      toast({
-        variant: 'destructive',
-        title: 'Translation Error',
-        description: 'Could not get translation suggestion.',
-      });
-    } finally {
-      setIsTranslating(false);
-    }
-  };
 
   const handleSend = async () => {
     if (!input.trim()) return;
-    const newMessage = {
-      senderId: currentUserId,
-      text: input,
-      timestamp: new Date(),
-    }
-    await addDoc(collection(db, `chats/${chat.id}/messages`), newMessage);
-    setInput('');
-    setTranslation(null);
-  };
+    setIsSending(true);
 
-  const useSuggestion = () => {
-    if (translation) {
-      setInput(translation.translation);
-      setTranslation(null);
+    const originalText = input;
+    setInput('');
+    
+    let translatedText = originalText;
+
+    try {
+       if (currentUser.language !== otherUser.language) {
+          const result = await suggestTranslation({
+            text: originalText,
+            sourceLanguage: currentUser.languageFullName,
+            targetLanguage: otherUser.languageFullName,
+          });
+          translatedText = result.translation;
+       }
+
+      const newMessage: Omit<Message, 'id'> = {
+        senderId: currentUserId,
+        text: originalText, // Always save original text
+        timestamp: new Date(),
+        translations: {
+          [otherUser.language]: translatedText,
+        }
+      }
+      
+      await addDoc(collection(db, `chats/${chat.id}/messages`), newMessage);
+
+    } catch (error) {
+      console.error('Failed to send message:', error);
+      toast({
+        variant: 'destructive',
+        title: 'Message Error',
+        description: 'Could not send message.',
+      });
+      setInput(originalText); // Restore input if sending fails
+    } finally {
+      setIsSending(false);
     }
   };
   
+  const getMessageText = (message: Message) => {
+    // If the current user is the sender, show the original text.
+    if (message.senderId === currentUser.id) {
+        return message.text;
+    }
+    // If the current user is the receiver, show the translated text if available.
+    return message.translations?.[currentUser.language] || message.text;
+  }
+
   const groupedMessages = messages.reduce((acc, message) => {
     const messageDate = message.timestamp;
     const formattedDate = isMounted ? formatDate(messageDate) : '';
@@ -157,6 +158,21 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
         <div className="ml-4">
           <p className="font-semibold">{otherUser.name}</p>
           <p className="text-sm text-muted-foreground">Online</p>
+        </div>
+        <div className="ml-auto flex items-center gap-2">
+            <TooltipProvider>
+                <Tooltip>
+                    <TooltipTrigger asChild>
+                        <Languages className="w-5 h-5 text-muted-foreground" />
+                    </TooltipTrigger>
+                    <TooltipContent>
+                        <p className="text-sm">
+                            {currentUser.name} ({currentUser.languageFullName}) to {otherUser.name} ({otherUser.languageFullName})
+                        </p>
+                    </TooltipContent>
+                </Tooltip>
+            </TooltipProvider>
+            <Info className="w-5 h-5 text-muted-foreground" />
         </div>
       </header>
 
@@ -186,7 +202,7 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
                         'max-w-xs lg:max-w-md rounded-xl p-3',
                         isCurrentUser ? 'bg-primary text-primary-foreground rounded-br-none' : 'bg-card text-card-foreground rounded-bl-none'
                       )}>
-                        <p className="text-sm">{message.text}</p>
+                        <p className="text-sm">{getMessageText(message)}</p>
                         <p className={cn("text-xs mt-1", isCurrentUser ? "text-primary-foreground/70" : "text-muted-foreground")}>
                           {message.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                         </p>
@@ -207,17 +223,6 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
       </ScrollArea>
       
       <div className="p-4 border-t">
-        {translation && (
-          <Card className="mb-2 bg-accent/20">
-            <CardContent className="p-3">
-              <p className="text-sm text-muted-foreground flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-primary" />
-                <span>Suggestion: <span className="text-foreground font-medium">{translation.translation}</span></span>
-              </p>
-              <Button size="sm" variant="link" className="p-0 h-auto" onClick={useSuggestion}>Use Suggestion</Button>
-            </CardContent>
-          </Card>
-        )}
         <div className="relative">
           <Textarea
             placeholder="Type your message..."
@@ -231,38 +236,22 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
                 handleSend();
               }
             }}
+            disabled={isSending}
           />
           <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
-             <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon" disabled={isTranslating}>
-                        {isTranslating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Languages className="h-4 w-4" />}
-                    </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                    {languages.map(lang => (
-                        <DropdownMenuItem key={lang.code} onSelect={() => setTargetLanguage(lang.code)}>
-                             <div className="w-4">
-                                {targetLanguage === lang.code && <Check className="h-4 w-4" />}
-                            </div>
-                            <span>{lang.name}</span>
-                        </DropdownMenuItem>
-                    ))}
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem onClick={handleTranslate} disabled={!input.trim()}>
-                        <Sparkles className="mr-2 h-4 w-4" />
-                        <span>Translate</span>
-                    </DropdownMenuItem>
-                </DropdownMenuContent>
-            </DropdownMenu>
-
             <Button variant="ghost" size="icon">
               <Paperclip className="h-4 w-4" />
             </Button>
-            <Button size="icon" onClick={handleSend} disabled={!input.trim()}>
-              <Send className="h-4 w-4" />
+            <Button size="icon" onClick={handleSend} disabled={!input.trim() || isSending}>
+              {isSending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
             </Button>
           </div>
+        </div>
+        <div className="text-xs text-muted-foreground mt-2 flex items-center gap-1">
+            <Sparkles className="w-3 h-3 text-primary" />
+            <span>
+                Messages will be automatically translated to {otherUser.languageFullName}.
+            </span>
         </div>
       </div>
     </div>
