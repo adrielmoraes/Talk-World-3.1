@@ -56,7 +56,7 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
   const { user, userId } = useAuth();
   
   const currentUserId = userId;
-  const currentUser = users.find(u => u.id === '1') || { id: user?.uid || '', name: 'You', avatar: '', language: 'en', languageFullName: 'English' };
+  const currentUser = users.find(u => u.id === userId) || { id: user?.uid || '', name: 'You', avatar: '', language: 'en', languageFullName: 'English' };
   const otherUser = users.find(u => u.id === chat.users.find(id => id !== currentUser.id))!
 
   useEffect(() => {

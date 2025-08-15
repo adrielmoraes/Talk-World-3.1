@@ -134,7 +134,7 @@ export default function WorldMarketingPage() {
                            <Image
                             src={status.image}
                             alt={`Status from ${user.name}`}
-                            layout="fill"
+                            fill
                             className="object-cover transition-transform group-hover:scale-105"
                             data-ai-hint="lifestyle selfie"
                            />
