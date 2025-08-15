@@ -10,7 +10,7 @@ import {
   LifeBuoy,
   Settings,
   PlusCircle,
-  LogIn,
+  User,
 } from 'lucide-react'
 import {
   SidebarProvider,
@@ -28,6 +28,7 @@ import {
 } from '@/components/ui/sidebar'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 
 export default function MainLayout({ children }: { children: ReactNode }) {
   const pathname = usePathname()
@@ -116,13 +117,43 @@ export default function MainLayout({ children }: { children: ReactNode }) {
                   </SidebarMenuItem>
                   <SidebarMenuItem>
                     <div className="p-2">
-                       <Button variant="outline" className="w-full justify-start gap-2">
-                          <Avatar className="h-7 w-7">
-                            <AvatarImage src="https://placehold.co/40x40.png" alt="@shadcn" data-ai-hint="male avatar" />
-                            <AvatarFallback>JD</AvatarFallback>
-                          </Avatar>
-                          <span className="truncate">John Doe</span>
-                       </Button>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="outline" className="w-full justify-start gap-2">
+                              <Avatar className="h-7 w-7">
+                                <AvatarImage src="https://placehold.co/40x40.png" alt="@shadcn" data-ai-hint="male avatar" />
+                                <AvatarFallback>JD</AvatarFallback>
+                              </Avatar>
+                              <span className="truncate">John Doe</span>
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent className="w-56" align="end" forceMount>
+                          <DropdownMenuLabel className="font-normal">
+                            <div className="flex flex-col space-y-1">
+                              <p className="text-sm font-medium leading-none">John Doe</p>
+                              <p className="text-xs leading-none text-muted-foreground">
+                                john.doe@example.com
+                              </p>
+                            </div>
+                          </DropdownMenuLabel>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem asChild>
+                             <Link href="/profile">
+                                <User className="mr-2 h-4 w-4" />
+                                <span>Profile</span>
+                              </Link>
+                          </DropdownMenuItem>
+                          <DropdownMenuItem>
+                            <Settings className="mr-2 h-4 w-4" />
+                            <span>Settings</span>
+                          </DropdownMenuItem>
+                          <DropdownMenuSeparator />
+                           <DropdownMenuItem>
+                            <LifeBuoy className="mr-2 h-4 w-4" />
+                            <span>Help</span>
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     </div>
                   </SidebarMenuItem>
                 </SidebarMenu>
@@ -133,7 +164,7 @@ export default function MainLayout({ children }: { children: ReactNode }) {
               <header className="sticky top-0 z-10 flex h-14 items-center gap-4 border-b bg-background/80 backdrop-blur-sm px-4 md:px-6">
                 <SidebarTrigger className="md:hidden"/>
                 <h1 className="text-lg font-semibold md:text-xl capitalize">
-                  {pathname.split('/')[1] || 'Chat'}
+                  {pathname.split('/').pop() || 'Chat'}
                 </h1>
               </header>
               {children}
