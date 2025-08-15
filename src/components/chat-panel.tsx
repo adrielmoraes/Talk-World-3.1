@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils'
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar'
 import { Button } from './ui/button'
 import { Textarea } from './ui/textarea'
-import { Paperclip, Send, Languages, Sparkles, Loader2, Info, MoreHorizontal, Copy, Trash2, CornerUpRight, ArrowRight, X } from 'lucide-react'
+import { Paperclip, Send, Languages, Sparkles, Loader2, Info, MoreHorizontal, Copy, Trash2, CornerUpRight, ArrowRight, X, RefreshCw } from 'lucide-react'
 import { suggestTranslation } from '@/ai/flows/real-time-translation-suggestions'
 import { useToast } from '@/hooks/use-toast'
 import { ScrollArea } from './ui/scroll-area'
@@ -42,6 +42,7 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
   const [input, setInput] = useState('')
   const [isSending, setIsSending] = useState(false);
   const [replyingTo, setReplyingTo] = useState<Message | null>(null);
+  const [showOriginal, setShowOriginal] = useState<Record<string, boolean>>({});
   const { toast } = useToast()
   const [isMounted, setIsMounted] = useState(false);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
@@ -139,9 +140,15 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
   };
   
   const getMessageText = (message: Message) => {
+    // If we want to show original text, return it
+    if (showOriginal[message.id]) {
+      return message.text;
+    }
+    // If the message is from the current user, show original text
     if (message.senderId === currentUser.id) {
         return message.text;
     }
+    // Otherwise, show the translation for the current user's language, or fallback to original
     return message.translations?.[currentUser.language] || message.text;
   }
 
@@ -169,6 +176,14 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
   const handleReply = (message: Message) => {
     setReplyingTo(message);
   };
+  
+  const handleToggleOriginal = (messageId: string) => {
+    setShowOriginal(prev => ({ ...prev, [messageId]: !prev[messageId] }));
+  };
+
+  const wasTranslated = (message: Message) => {
+     return message.senderId !== currentUser.id && message.translations?.[currentUser.language] && message.translations?.[currentUser.language] !== message.text;
+  }
 
 
   const groupedMessages = messages.reduce((acc, message) => {
@@ -274,6 +289,12 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
                                   <ArrowRight className="mr-2 h-4 w-4" />
                                   <span>Forward</span>
                                </DropdownMenuItem>
+                               {wasTranslated(message) && (
+                                  <DropdownMenuItem onClick={() => handleToggleOriginal(message.id)}>
+                                    <RefreshCw className="mr-2 h-4 w-4" />
+                                    <span>{showOriginal[message.id] ? 'Show translation' : 'View original'}</span>
+                                  </DropdownMenuItem>
+                               )}
                                {isCurrentUser && (
                                  <>
                                    <Separator />
@@ -348,4 +369,3 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
       </div>
     </div>
   )
-}
