@@ -1,3 +1,5 @@
+'use client'
+
 import Link from 'next/link'
 import { chats, users } from '@/lib/data'
 import { cn } from '@/lib/utils'
