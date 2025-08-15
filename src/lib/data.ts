@@ -18,6 +18,8 @@ export interface Message {
     text: string;
     user: string;
   };
+  audioUrl?: string;
+  isVoiceMessage?: boolean;
 }
 
 export interface Chat {

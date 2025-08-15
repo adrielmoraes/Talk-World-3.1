@@ -8,8 +8,9 @@ import { cn } from '@/lib/utils'
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar'
 import { Button } from './ui/button'
 import { Textarea } from './ui/textarea'
-import { Paperclip, Send, Languages, Sparkles, Loader2, Info, MoreHorizontal, Copy, Trash2, CornerUpRight, ArrowRight, X, RefreshCw } from 'lucide-react'
+import { Paperclip, Send, Languages, Sparkles, Loader2, Info, MoreHorizontal, Copy, Trash2, CornerUpRight, ArrowRight, X, RefreshCw, Mic, Square, Trash } from 'lucide-react'
 import { suggestTranslation } from '@/ai/flows/real-time-translation-suggestions'
+import { processVoiceMessage } from '@/ai/flows/process-voice-message'
 import { useToast } from '@/hooks/use-toast'
 import { ScrollArea } from './ui/scroll-area'
 import { Separator } from './ui/separator'
@@ -46,6 +47,11 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
   const { toast } = useToast()
   const [isMounted, setIsMounted] = useState(false);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
+  const [isRecording, setIsRecording] = useState(false);
+  const [audioChunks, setAudioChunks] = useState<Blob[]>([]);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const [recordingTime, setRecordingTime] = useState(0);
+  const recordingIntervalRef = useRef<NodeJS.Timeout | null>(null);
   
   const currentUserId = '1'
   const currentUser = users.find(u => u.id === currentUserId)!
@@ -66,6 +72,8 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
           timestamp: (data.timestamp as Timestamp)?.toDate(),
           translations: data.translations,
           replyTo: data.replyTo,
+          audioUrl: data.audioUrl,
+          isVoiceMessage: data.isVoiceMessage,
         });
       });
       setMessages(newMessages.filter(m => m.timestamp)); // Filter out messages without a timestamp
@@ -82,6 +90,86 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
       });
     }
   }, [messages]);
+
+  const handleStartRecording = async () => {
+    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        mediaRecorderRef.current = new MediaRecorder(stream);
+        mediaRecorderRef.current.ondataavailable = (event) => {
+          setAudioChunks((prev) => [...prev, event.data]);
+        };
+        mediaRecorderRef.current.start();
+        setIsRecording(true);
+        setRecordingTime(0);
+        recordingIntervalRef.current = setInterval(() => {
+          setRecordingTime(prev => prev + 1);
+        }, 1000);
+      } catch (err) {
+        console.error("Error accessing microphone:", err);
+        toast({ variant: 'destructive', title: 'Microphone Error', description: 'Could not access microphone.' });
+      }
+    }
+  };
+
+  const handleStopRecording = () => {
+    if (mediaRecorderRef.current) {
+      mediaRecorderRef.current.stop();
+      if(recordingIntervalRef.current) clearInterval(recordingIntervalRef.current);
+      mediaRecorderRef.current.stream.getTracks().forEach(track => track.stop());
+      setIsRecording(false);
+    }
+  };
+  
+  const handleSendAudio = async () => {
+    if (audioChunks.length === 0) return;
+    setIsSending(true);
+
+    const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
+    const reader = new FileReader();
+    reader.readAsDataURL(audioBlob);
+    reader.onloadend = async () => {
+      const base64Audio = reader.result as string;
+      setAudioChunks([]);
+
+      try {
+        let audioUrlToSend = base64Audio;
+        let textToSend = `Voice message`;
+
+        if(currentUser.language !== otherUser.language) {
+          const result = await processVoiceMessage({
+            audioDataUri: base64Audio,
+            sourceLanguage: currentUser.languageFullName,
+            targetLanguage: otherUser.languageFullName,
+          });
+          audioUrlToSend = result.translatedAudioUri;
+          textToSend = result.transcript;
+        }
+
+        const newMessage: Omit<Message, 'id' | 'timestamp'> & { timestamp: any } = {
+          senderId: currentUserId,
+          text: textToSend,
+          timestamp: serverTimestamp(),
+          isVoiceMessage: true,
+          audioUrl: audioUrlToSend,
+        };
+        await addDoc(collection(db, `chats/${chat.id}/messages`), newMessage);
+
+      } catch (error) {
+        console.error("Failed to send voice message:", error);
+        toast({ variant: 'destructive', title: 'Message Error', description: 'Could not send voice message.' });
+      } finally {
+        setIsSending(false);
+        setRecordingTime(0);
+      }
+    };
+  };
+
+  useEffect(() => {
+    if (!isRecording && audioChunks.length > 0) {
+      handleSendAudio();
+    }
+  }, [isRecording, audioChunks]);
 
 
   const handleSend = async () => {
@@ -140,6 +228,9 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
   };
   
   const getMessageText = (message: Message) => {
+    if (message.isVoiceMessage) {
+        return "Voice Message";
+    }
     // If we want to show original text, return it
     if (showOriginal[message.id]) {
       return message.text;
@@ -182,7 +273,7 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
   };
 
   const wasTranslated = (message: Message) => {
-     return message.senderId !== currentUser.id && message.translations?.[currentUser.language] && message.translations?.[currentUser.language] !== message.text;
+     return !message.isVoiceMessage && message.senderId !== currentUser.id && message.translations?.[currentUser.language] && message.translations?.[currentUser.language] !== message.text;
   }
 
 
@@ -265,7 +356,11 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
                               <p className="text-xs opacity-80 truncate">{message.replyTo.text}</p>
                             </div>
                            )}
-                          <p className="text-sm">{getMessageText(message)}</p>
+                           {message.isVoiceMessage && message.audioUrl ? (
+                             <audio controls src={message.audioUrl} className="max-w-full" />
+                           ) : (
+                            <p className="text-sm">{getMessageText(message)}</p>
+                           )}
                           <p className={cn("text-xs mt-1", isCurrentUser ? "text-primary-foreground/70" : "text-muted-foreground")}>
                             {message.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                           </p>
@@ -336,29 +431,51 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
             </div>
          )}
         <div className="relative">
-          <Textarea
-            placeholder="Type your message..."
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            rows={1}
-            className="pr-24 min-h-0 resize-none"
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
-                handleSend();
-              }
-            }}
-            disabled={isSending}
-            ref={input => input && replyingTo && input.focus()}
-          />
-          <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
-            <Button variant="ghost" size="icon">
-              <Paperclip className="h-4 w-4" />
-            </Button>
-            <Button size="icon" onClick={handleSend} disabled={!input.trim() || isSending}>
-              {isSending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-            </Button>
-          </div>
+          {isRecording ? (
+             <div className="flex items-center justify-between w-full">
+                <Button variant="ghost" size="icon" onClick={handleStopRecording} className="text-destructive">
+                    <Trash className="h-4 w-4" />
+                </Button>
+                <div className="flex items-center gap-2 text-destructive font-mono">
+                    <span className="relative flex h-3 w-3">
+                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-destructive opacity-75"></span>
+                        <span className="relative inline-flex rounded-full h-3 w-3 bg-destructive"></span>
+                    </span>
+                    <span>{new Date(recordingTime * 1000).toISOString().substr(14, 5)}</span>
+                </div>
+                <Button size="icon" onClick={handleStopRecording} disabled={isSending}>
+                  {isSending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                </Button>
+             </div>
+          ) : (
+            <>
+              <Textarea
+                placeholder="Type your message..."
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                rows={1}
+                className="pr-24 min-h-0 resize-none"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    handleSend();
+                  }
+                }}
+                disabled={isSending}
+                ref={input => input && replyingTo && input.focus()}
+              />
+              <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                 {input.length === 0 && (
+                    <Button variant="ghost" size="icon" onClick={handleStartRecording}>
+                        <Mic className="h-4 w-4" />
+                    </Button>
+                 )}
+                <Button size="icon" onClick={handleSend} disabled={!input.trim() || isSending}>
+                  {isSending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                </Button>
+              </div>
+            </>
+          )}
         </div>
         <div className="text-xs text-muted-foreground mt-2 flex items-center gap-1">
             <Sparkles className="w-3 h-3 text-primary" />
