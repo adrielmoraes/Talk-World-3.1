@@ -12,9 +12,24 @@ import { suggestTranslation, SuggestTranslationOutput } from '@/ai/flows/real-ti
 import { useToast } from '@/hooks/use-toast'
 import { ScrollArea } from './ui/scroll-area'
 import { Card, CardContent } from './ui/card'
+import { Separator } from './ui/separator'
 
 interface ChatPanelProps {
   chat: Chat
+}
+
+function formatDate(date: Date) {
+  const today = new Date();
+  const yesterday = new Date(today);
+  yesterday.setDate(yesterday.getDate() - 1);
+
+  if (date.toDateString() === today.toDateString()) {
+    return 'Today';
+  }
+  if (date.toDateString() === yesterday.toDateString()) {
+    return 'Yesterday';
+  }
+  return date.toLocaleDateString();
 }
 
 export default function ChatPanel({ chat }: ChatPanelProps) {
@@ -69,6 +84,16 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
       setTranslation(null);
     }
   };
+  
+  const groupedMessages: { [key: string]: typeof messages } = messages.reduce((acc, message) => {
+    const messageDate = new Date(message.timestamp);
+    const formattedDate = formatDate(messageDate);
+    if (!acc[formattedDate]) {
+      acc[formattedDate] = [];
+    }
+    acc[formattedDate].push(message);
+    return acc;
+  }, {} as { [key: string]: typeof messages });
 
   return (
     <div className="flex flex-col h-full">
@@ -85,33 +110,47 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
 
       <ScrollArea className="flex-1 p-4">
         <div className="space-y-4">
-          {messages.map((message) => {
-            const sender = users.find(u => u.id === message.senderId)!
-            const isCurrentUser = message.senderId === currentUserId
-
-            return (
-              <div key={message.id} className={cn('flex items-end gap-2', isCurrentUser ? 'justify-end' : 'justify-start')}>
-                {!isCurrentUser && (
-                   <Avatar className="h-8 w-8">
-                     <AvatarImage src={sender.avatar} />
-                     <AvatarFallback>{sender.name.charAt(0)}</AvatarFallback>
-                   </Avatar>
-                )}
-                <div className={cn(
-                  'max-w-xs lg:max-w-md rounded-xl p-3',
-                  isCurrentUser ? 'bg-primary text-primary-foreground rounded-br-none' : 'bg-card text-card-foreground rounded-bl-none'
-                )}>
-                  <p className="text-sm">{message.text}</p>
-                </div>
-                 {isCurrentUser && (
-                   <Avatar className="h-8 w-8">
-                     <AvatarImage src={sender.avatar} />
-                     <AvatarFallback>{sender.name.charAt(0)}</AvatarFallback>
-                   </Avatar>
-                )}
+          {Object.entries(groupedMessages).map(([date, dateMessages]) => (
+            <div key={date}>
+              <div className="flex items-center my-4">
+                <Separator className="flex-1" />
+                <span className="px-4 text-xs text-muted-foreground bg-background">{date}</span>
+                <Separator className="flex-1" />
               </div>
-            )
-          })}
+              <div className="space-y-4">
+                {dateMessages.map((message) => {
+                  const sender = users.find(u => u.id === message.senderId)!
+                  const isCurrentUser = message.senderId === currentUserId
+
+                  return (
+                    <div key={message.id} className={cn('flex items-end gap-2', isCurrentUser ? 'justify-end' : 'justify-start')}>
+                      {!isCurrentUser && (
+                         <Avatar className="h-8 w-8">
+                           <AvatarImage src={sender.avatar} />
+                           <AvatarFallback>{sender.name.charAt(0)}</AvatarFallback>
+                         </Avatar>
+                      )}
+                      <div className={cn(
+                        'max-w-xs lg:max-w-md rounded-xl p-3',
+                        isCurrentUser ? 'bg-primary text-primary-foreground rounded-br-none' : 'bg-card text-card-foreground rounded-bl-none'
+                      )}>
+                        <p className="text-sm">{message.text}</p>
+                        <p className={cn("text-xs mt-1", isCurrentUser ? "text-primary-foreground/70" : "text-muted-foreground")}>
+                          {new Date(message.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        </p>
+                      </div>
+                       {isCurrentUser && (
+                         <Avatar className="h-8 w-8">
+                           <AvatarImage src={sender.avatar} />
+                           <AvatarFallback>{sender.name.charAt(0)}</AvatarFallback>
+                         </Avatar>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          ))}
         </div>
       </ScrollArea>
       
