@@ -1,6 +1,7 @@
+
 'use client'
 
-import { useState, type ChangeEvent } from 'react'
+import { useState, type ChangeEvent, useRef } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -8,15 +9,13 @@ import { Button } from '@/components/ui/button'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import { Loader2 } from 'lucide-react'
+import { Loader2, UploadCloud } from 'lucide-react'
 import Image from 'next/image'
 import { useAuth } from '@/hooks/use-auth'
-// import { storage, db } from '@/lib/firebase'
-// import { ref, uploadBytes, getDownloadURL } from 'firebase/storage'
-// import { collection, addDoc, serverTimestamp } from 'firebase/firestore'
 import { useToast } from '@/hooks/use-toast'
 import { statuses } from '@/lib/data'
 import { useRouter } from 'next/navigation'
+import { cn } from '@/lib/utils'
 
 const statusFormSchema = z.object({
   caption: z.string().max(280, "Caption can't be more than 280 characters.").optional(),
@@ -35,6 +34,7 @@ export default function CreateStatusForm({ onStatusPosted }: CreateStatusFormPro
   const { user, userId } = useAuth();
   const { toast } = useToast();
   const router = useRouter();
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const form = useForm<StatusFormValues>({
     resolver: zodResolver(statusFormSchema),
@@ -43,7 +43,7 @@ export default function CreateStatusForm({ onStatusPosted }: CreateStatusFormPro
     },
   })
   
-  const { register } = form;
+  const { register, setValue } = form;
 
   const handleImageChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -57,6 +57,8 @@ export default function CreateStatusForm({ onStatusPosted }: CreateStatusFormPro
         setImagePreview(reader.result as string)
       }
       reader.readAsDataURL(file)
+      // Manually set the value for react-hook-form
+      setValue('image', e.target.files);
     }
   }
 
@@ -102,22 +104,33 @@ export default function CreateStatusForm({ onStatusPosted }: CreateStatusFormPro
   return (
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-          <FormItem>
-            <FormLabel>Image</FormLabel>
-            <FormControl>
-                <Input type="file" accept="image/jpeg,image/png,image/webp" 
-                  {...register("image")}
-                  onChange={handleImageChange}
-                />
-            </FormControl>
-            <FormMessage>{form.formState.errors.image?.message as string}</FormMessage>
-          </FormItem>
-          
-          {imagePreview && (
-            <div className="mt-4 flex justify-center">
-              <Image src={imagePreview} alt="Image preview" width={200} height={300} className="rounded-lg object-contain max-h-[300px]" />
+            <div 
+              className={cn(
+                "relative flex flex-col items-center justify-center w-full h-64 border-2 border-dashed rounded-lg cursor-pointer bg-muted/50 hover:bg-muted/75 transition-colors",
+                form.formState.errors.image && "border-destructive"
+              )}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              {imagePreview ? (
+                <Image src={imagePreview} alt="Image preview" layout="fill" className="object-contain rounded-lg" />
+              ) : (
+                <div className="flex flex-col items-center justify-center pt-5 pb-6">
+                  <UploadCloud className="w-10 h-10 mb-3 text-muted-foreground" />
+                  <p className="mb-2 text-sm text-muted-foreground"><span className="font-semibold">Click to upload</span></p>
+                  <p className="text-xs text-muted-foreground">PNG, JPG, or WEBP (MAX. 5MB)</p>
+                </div>
+              )}
+              <Input 
+                id="file-upload"
+                type="file" 
+                accept="image/jpeg,image/png,image/webp" 
+                className="hidden"
+                ref={fileInputRef}
+                {...register("image")}
+                onChange={handleImageChange}
+              />
             </div>
-          )}
+             {form.formState.errors.image && <FormMessage>{form.formState.errors.image.message as string}</FormMessage>}
 
           <FormField
             control={form.control}
