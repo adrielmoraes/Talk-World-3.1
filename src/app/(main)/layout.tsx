@@ -1,3 +1,4 @@
+
 'use client'
 
 import type { ReactNode } from 'react'
@@ -39,6 +40,11 @@ function MainLayoutContent({ children }: { children: ReactNode }) {
   const pathname = usePathname()
   const router = useRouter()
   const { user, loading, logout } = useAuth()
+
+  // Don't render layout for full-screen status creation
+  if (pathname === '/status/create') {
+    return <>{children}</>;
+  }
 
   if (loading) {
     return (
