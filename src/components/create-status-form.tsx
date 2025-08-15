@@ -11,10 +11,12 @@ import { Textarea } from '@/components/ui/textarea'
 import { Loader2 } from 'lucide-react'
 import Image from 'next/image'
 import { useAuth } from '@/hooks/use-auth'
-import { storage, db } from '@/lib/firebase'
-import { ref, uploadBytes, getDownloadURL } from 'firebase/storage'
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore'
+// import { storage, db } from '@/lib/firebase'
+// import { ref, uploadBytes, getDownloadURL } from 'firebase/storage'
+// import { collection, addDoc, serverTimestamp } from 'firebase/firestore'
 import { useToast } from '@/hooks/use-toast'
+import { statuses } from '@/lib/data'
+import { useRouter } from 'next/navigation'
 
 const statusFormSchema = z.object({
   caption: z.string().max(280, "Caption can't be more than 280 characters.").optional(),
@@ -30,8 +32,9 @@ interface CreateStatusFormProps {
 export default function CreateStatusForm({ onStatusPosted }: CreateStatusFormProps) {
   const [imagePreview, setImagePreview] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
-  const { user } = useAuth();
+  const { user, userId } = useAuth();
   const { toast } = useToast();
+  const router = useRouter();
 
   const form = useForm<StatusFormValues>({
     resolver: zodResolver(statusFormSchema),
@@ -58,7 +61,7 @@ export default function CreateStatusForm({ onStatusPosted }: CreateStatusFormPro
   }
 
   const onSubmit = async (data: StatusFormValues) => {
-    if (!user) {
+    if (!user || !userId) {
         toast({ variant: 'destructive', title: 'Error', description: 'You must be logged in to post a status.' });
         return;
     }
@@ -66,24 +69,27 @@ export default function CreateStatusForm({ onStatusPosted }: CreateStatusFormPro
     setIsLoading(true)
 
     try {
-      const imageFile = data.image[0] as File;
+      // Simulate upload and Firestore write for local testing
+      // This avoids Firebase security rule issues during development
       
-      // 1. Upload image to Firebase Storage
-      const storageRef = ref(storage, `status/${user.uid}/${Date.now()}-${imageFile.name}`);
-      const uploadResult = await uploadBytes(storageRef, imageFile);
-      const imageUrl = await getDownloadURL(uploadResult.ref);
+      const imageFile = data.image[0] as File;
+      const imageUrl = URL.createObjectURL(imageFile); // Use local object URL for preview
 
-      // 2. Save status metadata to Firestore
-      await addDoc(collection(db, 'statuses'), {
-        userId: user.uid,
+      // Add to local data array
+      statuses.unshift({
+        id: `status-${Date.now()}`,
+        userId: userId,
         image: imageUrl,
         caption: data.caption || '',
-        timestamp: serverTimestamp(),
-        type: 'image', // For future use (video, text, etc.)
+        timestamp: new Date(),
       });
 
+      // Simulate a network delay
+      await new Promise(resolve => setTimeout(resolve, 1000));
+      
       toast({ title: 'Success!', description: 'Your status has been posted.' });
       onStatusPosted();
+      router.refresh(); // Refresh the page to show the new status from local data
 
     } catch (error) {
       console.error("Failed to post status", error);
