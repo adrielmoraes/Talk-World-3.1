@@ -155,14 +155,17 @@ export default function CreateAdForm() {
           <FormField
             control={form.control}
             name="image"
-            render={({ field: { onChange, ...fieldProps } }) => (
+            render={({ field: { onChange, onBlur, name, ref } }) => (
               <FormItem>
                 <FormLabel>Product Image</FormLabel>
                 <FormControl>
                   <Input type="file" accept="image/*" onChange={e => {
                       onChange(e.target.files)
                       handleImageChange(e)
-                    }} {...fieldProps} 
+                    }} 
+                    onBlur={onBlur}
+                    name={name}
+                    ref={ref}
                   />
                 </FormControl>
                 <FormMessage />
