@@ -1,0 +1,72 @@
+import { marketplaceAds, users } from '@/lib/data';
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import Image from 'next/image';
+import { Badge } from '@/components/ui/badge';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import Link from 'next/link';
+
+export default function MarketplacePage() {
+  const categories = [...new Set(marketplaceAds.map(ad => ad.category))];
+
+  return (
+    <div className="p-4 sm:p-6">
+      <div className="mb-6 flex flex-col sm:flex-row gap-4">
+        <Input placeholder="Search ads..." className="flex-1" />
+        <Select>
+          <SelectTrigger className="w-full sm:w-[180px]">
+            <SelectValue placeholder="All Categories" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Categories</SelectItem>
+            {categories.map(category => (
+              <SelectItem key={category} value={category.toLowerCase()}>{category}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Button asChild>
+          <Link href="/marketplace/create">Post Ad</Link>
+        </Button>
+      </div>
+      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        {marketplaceAds.map(ad => {
+          const seller = users.find(u => u.id === ad.sellerId);
+          return (
+            <Card key={ad.id} className="flex flex-col overflow-hidden">
+              <CardHeader className="p-0">
+                <Image
+                  src={ad.image}
+                  alt={ad.title}
+                  width={400}
+                  height={300}
+                  className="w-full h-48 object-cover"
+                  data-ai-hint={ad.title.split(' ').slice(0, 2).join(' ').toLowerCase()}
+                />
+              </CardHeader>
+              <CardContent className="p-4 flex-1 flex flex-col">
+                <div className="flex-1">
+                  <Badge variant="secondary" className="mb-2">{ad.category}</Badge>
+                  <CardTitle className="text-lg mb-2">{ad.title}</CardTitle>
+                  <p className="text-2xl font-bold text-primary mb-4">${ad.price.toFixed(2)}</p>
+                </div>
+              </CardContent>
+              <CardFooter className="p-4 bg-muted/50">
+                 {seller && (
+                  <div className="flex items-center gap-2 text-sm">
+                    <Avatar className="h-8 w-8">
+                      <AvatarImage src={seller.avatar} alt={seller.name} />
+                      <AvatarFallback>{seller.name.charAt(0)}</AvatarFallback>
+                    </Avatar>
+                    <span>{seller.name}</span>
+                  </div>
+                 )}
+              </CardFooter>
+            </Card>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
