@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils'
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar'
 import { Button } from './ui/button'
 import { Textarea } from './ui/textarea'
-import { Paperclip, Send, Languages, Sparkles, Loader2 } from 'lucide-react'
+import { Paperclip, Send, Languages, Sparkles, Loader2, Check } from 'lucide-react'
 import { suggestTranslation, SuggestTranslationOutput } from '@/ai/flows/real-time-translation-suggestions'
 import { useToast } from '@/hooks/use-toast'
 import { ScrollArea } from './ui/scroll-area'
@@ -16,6 +16,7 @@ import { Card, CardContent } from './ui/card'
 import { Separator } from './ui/separator'
 import { db } from '@/lib/firebase'
 import { collection, addDoc, query, orderBy, onSnapshot, Timestamp } from 'firebase/firestore'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from './ui/dropdown-menu'
 
 interface ChatPanelProps {
   chat: Chat
@@ -35,6 +36,14 @@ function formatDate(date: Date) {
   return date.toLocaleDateString();
 }
 
+const languages = [
+    { code: 'es', name: 'Spanish' },
+    { code: 'fr', name: 'French' },
+    { code: 'de', name: 'German' },
+    { code: 'pt', name: 'Portuguese' },
+    { code: 'ja', name: 'Japanese' },
+]
+
 export default function ChatPanel({ chat }: ChatPanelProps) {
   const [messages, setMessages] = useState<Message[]>([])
   const [input, setInput] = useState('')
@@ -43,6 +52,7 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
   const { toast } = useToast()
   const [isMounted, setIsMounted] = useState(false);
   const scrollAreaRef = useRef<HTMLDivElement>(null);
+  const [targetLanguage, setTargetLanguage] = useState('es');
 
 
   useEffect(() => {
@@ -83,10 +93,11 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
     setIsTranslating(true);
     setTranslation(null);
     try {
+        const targetLangName = languages.find(l => l.code === targetLanguage)?.name || 'Spanish'
       const result = await suggestTranslation({
         text: input,
         sourceLanguage: 'English',
-        targetLanguage: 'Spanish', // Example target language
+        targetLanguage: targetLangName,
       });
       setTranslation(result);
     } catch (error) {
@@ -222,9 +233,29 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
             }}
           />
           <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
-            <Button variant="ghost" size="icon" disabled={!input.trim()} onClick={handleTranslate}>
-              {isTranslating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Languages className="h-4 w-4" />}
-            </Button>
+             <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" size="icon" disabled={isTranslating}>
+                        {isTranslating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Languages className="h-4 w-4" />}
+                    </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                    {languages.map(lang => (
+                        <DropdownMenuItem key={lang.code} onSelect={() => setTargetLanguage(lang.code)}>
+                             <div className="w-4">
+                                {targetLanguage === lang.code && <Check className="h-4 w-4" />}
+                            </div>
+                            <span>{lang.name}</span>
+                        </DropdownMenuItem>
+                    ))}
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onClick={handleTranslate} disabled={!input.trim()}>
+                        <Sparkles className="mr-2 h-4 w-4" />
+                        <span>Translate</span>
+                    </DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
+
             <Button variant="ghost" size="icon">
               <Paperclip className="h-4 w-4" />
             </Button>
