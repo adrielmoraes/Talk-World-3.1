@@ -294,8 +294,8 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
   }
 
   return (
-    <div className="flex flex-col h-full">
-      <header className="flex items-center p-4 border-b">
+    <div className="flex flex-col h-full bg-[#E5DDD5]">
+      <header className="flex items-center p-3 border-b border-gray-300 bg-[#EDEDED]">
         <Avatar>
           <AvatarImage src={otherUser.avatar} />
           <AvatarFallback>{otherUser.name.charAt(0)}</AvatarFallback>
@@ -304,54 +304,32 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
           <p className="font-semibold">{otherUser.name}</p>
           <p className="text-sm text-muted-foreground">Online</p>
         </div>
-        <div className="ml-auto flex items-center gap-2">
-            <TooltipProvider>
-                <Tooltip>
-                    <TooltipTrigger asChild>
-                        <Languages className="w-5 h-5 text-muted-foreground" />
-                    </TooltipTrigger>
-                    <TooltipContent>
-                        <p className="text-sm">
-                            {currentUser.name} ({currentUser.languageFullName}) to {otherUser.name} ({otherUser.languageFullName})
-                        </p>
-                         <p className="text-xs text-muted-foreground">Messages are translated automatically.</p>
-                    </TooltipContent>
-                </Tooltip>
-            </TooltipProvider>
-            <Info className="w-5 h-5 text-muted-foreground" />
+        <div className="ml-auto flex items-center gap-4">
+            <MoreHorizontal className="w-6 h-6 text-muted-foreground" />
         </div>
       </header>
 
       <ScrollArea className="flex-1 p-4" ref={scrollAreaRef}>
-        <div className="space-y-4">
+        <div className="space-y-2">
           {Object.entries(groupedMessages).map(([date, dateMessages]) => (
             <div key={date}>
-              <div className="flex items-center my-4">
-                <Separator className="flex-1" />
-                <span className="px-4 text-xs text-muted-foreground bg-background">{date}</span>
-                <Separator className="flex-1" />
+              <div className="flex justify-center my-2">
+                 <span className="px-2 py-1 text-xs text-white bg-[#b3d7d3] rounded-md">{date}</span>
               </div>
-              <div className="space-y-4">
+              <div className="space-y-2">
                 {dateMessages.map((message) => {
                   const sender = users.find(u => u.id === message.senderId)!
                   const isCurrentUser = message.senderId === currentUserId
 
                   return (
                     <div key={message.id} className={cn('flex items-end gap-2 group', isCurrentUser ? 'justify-end' : 'justify-start')}>
-                       {!isCurrentUser && (
-                         <Avatar className="h-8 w-8">
-                           <AvatarImage src={sender.avatar} />
-                           <AvatarFallback>{sender.name.charAt(0)}</AvatarFallback>
-                         </Avatar>
-                      )}
-                      
                        <div className={cn('flex items-center gap-2', isCurrentUser ? 'flex-row-reverse' : 'flex-row')}>
                         <div className={cn(
-                          'relative max-w-xs lg:max-w-md rounded-xl p-3',
-                          isCurrentUser ? 'bg-primary text-primary-foreground rounded-br-none' : 'bg-card text-card-foreground rounded-bl-none'
+                          'relative max-w-xs lg:max-w-md rounded-lg p-2 shadow-sm',
+                          isCurrentUser ? 'bg-[#DCF8C6]' : 'bg-white'
                         )}>
                            {message.replyTo && (
-                            <div className="p-2 mb-2 text-sm border-l-2 border-primary-foreground/50 bg-primary-foreground/20 rounded">
+                            <div className="p-2 mb-1 text-sm border-l-2 border-primary/50 bg-black/10 rounded">
                               <p className="font-bold text-xs">{message.replyTo.user}</p>
                               <p className="text-xs opacity-80 truncate">{message.replyTo.text}</p>
                             </div>
@@ -359,9 +337,9 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
                            {message.isVoiceMessage && message.audioUrl ? (
                              <audio controls src={message.audioUrl} className="max-w-full" />
                            ) : (
-                            <p className="text-sm">{getMessageText(message)}</p>
+                            <p className="text-sm text-gray-800">{getMessageText(message)}</p>
                            )}
-                          <p className={cn("text-xs mt-1", isCurrentUser ? "text-primary-foreground/70" : "text-muted-foreground")}>
+                          <p className={cn("text-xs text-right mt-1", isCurrentUser ? "text-green-900/70" : "text-muted-foreground")}>
                             {message.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                           </p>
                         </div>
@@ -402,13 +380,6 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
                             </DropdownMenuContent>
                         </DropdownMenu>
                       </div>
-
-                       {isCurrentUser && (
-                         <Avatar className="h-8 w-8">
-                           <AvatarImage src={sender.avatar} />
-                           <AvatarFallback>{sender.name.charAt(0)}</AvatarFallback>
-                         </Avatar>
-                      )}
                     </div>
                   )
                 })}
@@ -418,7 +389,7 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
         </div>
       </ScrollArea>
       
-      <div className="p-4 border-t">
+      <div className="p-2 border-t bg-[#F0F0F0]">
          {replyingTo && (
             <div className="p-2 mb-2 bg-muted rounded-md flex justify-between items-center">
               <div>
@@ -430,11 +401,11 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
               </Button>
             </div>
          )}
-        <div className="relative">
+        <div className="flex items-center gap-2">
           {isRecording ? (
-             <div className="flex items-center justify-between w-full">
+             <div className="flex items-center justify-between w-full bg-white rounded-full p-2">
                 <Button variant="ghost" size="icon" onClick={handleStopRecording} className="text-destructive">
-                    <Trash className="h-4 w-4" />
+                    <Trash className="h-5 w-5" />
                 </Button>
                 <div className="flex items-center gap-2 text-destructive font-mono">
                     <span className="relative flex h-3 w-3">
@@ -443,45 +414,40 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
                     </span>
                     <span>{new Date(recordingTime * 1000).toISOString().substr(14, 5)}</span>
                 </div>
-                <Button size="icon" onClick={handleStopRecording} disabled={isSending}>
-                  {isSending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                <Button size="icon" onClick={handleStopRecording} disabled={isSending} className="bg-primary rounded-full w-12 h-12">
+                  {isSending ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}
                 </Button>
              </div>
           ) : (
             <>
-              <Textarea
-                placeholder="Type your message..."
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                rows={1}
-                className="pr-24 min-h-0 resize-none"
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault();
-                    handleSend();
-                  }
-                }}
-                disabled={isSending}
-                ref={input => input && replyingTo && input.focus()}
-              />
-              <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
-                 {input.length === 0 && (
-                    <Button variant="ghost" size="icon" onClick={handleStartRecording}>
-                        <Mic className="h-4 w-4" />
-                    </Button>
-                 )}
-                <Button size="icon" onClick={handleSend} disabled={!input.trim() || isSending}>
-                  {isSending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                </Button>
+              <div className="flex-1 relative">
+                <Textarea
+                  placeholder="Type a message"
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  rows={1}
+                  className="pr-12 min-h-0 resize-none rounded-full py-3 px-5"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault();
+                      handleSend();
+                    }
+                  }}
+                  disabled={isSending}
+                  ref={input => input && replyingTo && input.focus()}
+                />
               </div>
+              {input.length === 0 ? (
+                <Button variant="ghost" size="icon" onClick={handleStartRecording} className="bg-primary text-primary-foreground rounded-full w-12 h-12">
+                    <Mic className="h-5 w-5" />
+                </Button>
+              ) : (
+                <Button size="icon" onClick={handleSend} disabled={!input.trim() || isSending} className="bg-primary text-primary-foreground rounded-full w-12 h-12">
+                  {isSending ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}
+                </Button>
+              )}
             </>
           )}
-        </div>
-        <div className="text-xs text-muted-foreground mt-2 flex items-center gap-1">
-            <Sparkles className="w-3 h-3 text-primary" />
-            <span>
-                Messages will be automatically translated to {otherUser.languageFullName}.
-            </span>
         </div>
       </div>
     </div>

@@ -39,9 +39,9 @@ export default function MainLayout({ children }: { children: ReactNode }) {
         <SidebarInset>
           <div className="flex h-full">
             <Sidebar>
-              <SidebarHeader className="p-4">
+              <SidebarHeader className="p-4 bg-primary text-primary-foreground">
                 <div className="flex items-center gap-3">
-                  <div className="flex items-center justify-center size-10 rounded-lg bg-primary text-primary-foreground">
+                  <div className="flex items-center justify-center size-10 rounded-full bg-primary-foreground text-primary">
                     <MessageSquare className="size-6" />
                   </div>
                   <div className="flex flex-col">
@@ -161,7 +161,7 @@ export default function MainLayout({ children }: { children: ReactNode }) {
             </Sidebar>
 
             <main className="flex-1 overflow-y-auto">
-              <header className="sticky top-0 z-10 flex h-14 items-center gap-4 border-b bg-background/80 backdrop-blur-sm px-4 md:px-6">
+              <header className="sticky top-0 z-10 flex h-14 items-center gap-4 border-b bg-primary text-primary-foreground px-4 md:px-6">
                 <SidebarTrigger className="md:hidden"/>
                 <h1 className="text-lg font-semibold md:text-xl capitalize">
                   {pathname.split('/').pop() || 'Chat'}
