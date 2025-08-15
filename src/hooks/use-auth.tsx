@@ -4,7 +4,6 @@ import { useState, useEffect, createContext, useContext, ReactNode } from 'react
 import { auth } from '@/lib/firebase';
 import type { User as FirebaseUser } from 'firebase/auth';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
-import { users } from '@/lib/data';
 
 interface AuthContextType {
   user: FirebaseUser | null;
@@ -31,9 +30,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       if (user) {
         setUser(user);
-        // For testing purposes, we'll associate the logged-in user with the first user in our mock data.
-        // In a real app, you would fetch the user profile from your database using user.uid.
-        // We now use the actual firebase uid for uniqueness, but associate with mock data '1' for demo.
+        // Use the actual Firebase UID as the unique user identifier
         setUserId(user.uid);
       } else {
         setUser(null);

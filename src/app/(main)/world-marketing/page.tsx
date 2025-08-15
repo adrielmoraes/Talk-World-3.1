@@ -1,18 +1,23 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Image from 'next/image';
-import { statuses, users } from '@/lib/data';
+import { users } from '@/lib/data';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Card, CardHeader, CardContent, CardTitle, CardDescription } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
 import { Star, PlusCircle } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import CreateStatusForm from '@/components/create-status-form';
 import Link from 'next/link';
+import { db } from '@/lib/firebase';
+import { collection, query, orderBy, onSnapshot, Timestamp } from 'firebase/firestore';
+import type { StatusUpdate as StatusDataType } from '@/lib/data';
+
+interface StatusUpdate extends StatusDataType {
+  // Firestore might return timestamp as a different type
+  timestamp: Timestamp | Date;
+}
 
 function timeSince(date: Date) {
   const seconds = Math.floor((new Date().getTime() - date.getTime()) / 1000);
@@ -40,12 +45,38 @@ function timeSince(date: Date) {
 }
 
 export default function WorldMarketingPage() {
+  const [statuses, setStatuses] = useState<StatusUpdate[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const q = query(collection(db, 'statuses'), orderBy('timestamp', 'desc'));
+    const unsubscribe = onSnapshot(q, (querySnapshot) => {
+      const fetchedStatuses: StatusUpdate[] = [];
+      querySnapshot.forEach((doc) => {
+        const data = doc.data();
+        fetchedStatuses.push({
+          id: doc.id,
+          userId: data.userId,
+          image: data.imageUrl, // Mapped from imageUrl
+          timestamp: data.timestamp,
+          caption: data.caption,
+          // You can add logic for 'isSponsored' if it exists in your Firestore data
+        });
+      });
+      setStatuses(fetchedStatuses);
+      setLoading(false);
+    });
+
+    return () => unsubscribe();
+  }, []);
+
   const sponsoredStatuses = statuses.filter(s => s.isSponsored);
   const recentUpdates = statuses.filter(s => !s.isSponsored);
 
-  // Group recent updates by user
   const groupedUpdates = recentUpdates.reduce((acc, status) => {
-    const user = users.find(u => u.id === status.userId);
+    // In a real app, you might fetch user info from a 'users' collection using status.userId
+    // For this demo, we'll try to find a matching user from our mock data.
+    const user = users.find(u => u.id === status.userId) || users.find(u => u.id === '1'); // Fallback to user '1' for new statuses
     if (user) {
       if (!acc[user.id]) {
         acc[user.id] = { user, updates: [] };
@@ -53,7 +84,8 @@ export default function WorldMarketingPage() {
       acc[user.id].updates.push(status);
     }
     return acc;
-  }, {} as Record<string, { user: any; updates: any[] }>);
+  }, {} as Record<string, { user: any; updates: StatusUpdate[] }>);
+
 
   return (
     <div className="p-4 sm:p-6 bg-muted/30 min-h-full">
@@ -69,7 +101,7 @@ export default function WorldMarketingPage() {
              </Button>
         </div>
         
-        {/* Sponsored Statuses */}
+        {/* Sponsored Statuses - This part can be adapted if you have sponsored logic in Firestore */}
         {sponsoredStatuses.length > 0 && (
           <div>
             <h2 className="text-xl font-bold mb-4 flex items-center gap-2 text-primary">
@@ -77,34 +109,7 @@ export default function WorldMarketingPage() {
                 Sponsored Marketing
             </h2>
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-              {sponsoredStatuses.map(status => {
-                const user = users.find(u => u.id === status.userId);
-                return (
-                  <Card key={status.id} className="overflow-hidden group cursor-pointer border-2 border-primary/50 hover:shadow-lg transition-shadow">
-                    <div className="relative">
-                      <Image
-                        src={status.image}
-                        alt={status.caption || `Status from ${user?.name}`}
-                        width={300}
-                        height={400}
-                        className="w-full h-64 object-cover"
-                        data-ai-hint="advertisement social media"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" />
-                      <div className="absolute bottom-0 left-0 p-3 text-white">
-                        <div className="flex items-center gap-2 mb-1">
-                          <Avatar className="h-8 w-8 border-2 border-primary">
-                            <AvatarImage src={user?.avatar} alt={user?.name} />
-                            <AvatarFallback>{user?.name.charAt(0)}</AvatarFallback>
-                          </Avatar>
-                          <p className="font-semibold text-sm">{user?.name}</p>
-                        </div>
-                        {status.caption && <p className="text-xs">{status.caption}</p>}
-                      </div>
-                    </div>
-                  </Card>
-                );
-              })}
+              {/* This will only show if you have a way to mark statuses as sponsored */}
             </div>
           </div>
         )}
@@ -114,42 +119,47 @@ export default function WorldMarketingPage() {
         {/* Recent Updates */}
         <div>
           <h2 className="text-xl font-bold mb-4">Recent Updates</h2>
+           {loading ? (
+             <p className="text-muted-foreground text-center py-8">Loading updates...</p>
+            ) : (
           <div className="space-y-4">
-            {Object.values(groupedUpdates).map(({ user, updates }) => (
-              <Card key={user.id}>
-                <CardHeader>
-                  <div className="flex items-center gap-3">
-                     <Avatar className="h-12 w-12 border-4 border-accent">
-                        <AvatarImage src={user.avatar} alt={user.name} />
-                        <AvatarFallback>{user.name.substring(0,2)}</AvatarFallback>
-                     </Avatar>
-                     <div>
-                        <CardTitle>{user.name}</CardTitle>
-                        <CardDescription>{timeSince(updates[updates.length - 1].timestamp)}</CardDescription>
-                     </div>
-                  </div>
-                </CardHeader>
-                <CardContent>
-                  <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2">
-                     {updates.map(status => (
-                        <div key={status.id} className="relative aspect-[9/16] rounded-md overflow-hidden cursor-pointer group">
-                           <Image
-                            src={status.image}
-                            alt={`Status from ${user.name}`}
-                            fill
-                            className="object-cover transition-transform group-hover:scale-105"
-                            data-ai-hint="lifestyle selfie"
-                           />
+            {Object.values(groupedUpdates).length > 0 ? (
+                Object.values(groupedUpdates).map(({ user, updates }) => (
+                <Card key={user.id}>
+                    <CardHeader>
+                    <div className="flex items-center gap-3">
+                        <Avatar className="h-12 w-12 border-4 border-accent">
+                            <AvatarImage src={user.avatar} alt={user.name} />
+                            <AvatarFallback>{user.name.substring(0,2)}</AvatarFallback>
+                        </Avatar>
+                        <div>
+                            <CardTitle>{user.name}</CardTitle>
+                            <CardDescription>{timeSince( (updates[0].timestamp as Timestamp)?.toDate() || new Date())}</CardDescription>
                         </div>
-                     ))}
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-            {recentUpdates.length === 0 && (
-                 <p className="text-muted-foreground text-center py-8">No recent updates from your contacts.</p>
+                    </div>
+                    </CardHeader>
+                    <CardContent>
+                    <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2">
+                        {updates.map(status => (
+                            <div key={status.id} className="relative aspect-[9/16] rounded-md overflow-hidden cursor-pointer group">
+                            <Image
+                                src={status.image}
+                                alt={status.caption || `Status from ${user.name}`}
+                                fill
+                                className="object-cover transition-transform group-hover:scale-105"
+                                data-ai-hint="lifestyle selfie"
+                            />
+                            </div>
+                        ))}
+                    </div>
+                    </CardContent>
+                </Card>
+                ))
+            ) : (
+              <p className="text-muted-foreground text-center py-8">No recent updates. Why not post one?</p>
             )}
-          </div>
+            </div>
+            )}
         </div>
       </div>
     </div>

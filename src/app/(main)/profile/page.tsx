@@ -10,35 +10,42 @@ import Image from "next/image";
 import { useAuth } from "@/hooks/use-auth";
 
 export default function ProfilePage() {
-  const { userId } = useAuth();
-  const user = users.find(u => u.id === userId); // Find user from mock data by auth ID
-  const userAds = marketplaceAds.filter(ad => ad.sellerId === userId);
+  const { user: authUser } = useAuth();
+  // For the demo, we associate the first mock user (id: '1') with the logged-in Firebase user.
+  // In a real app, you'd fetch a user profile from Firestore using authUser.uid.
+  const user = users.find(u => u.id === '1'); 
+  const userAds = marketplaceAds.filter(ad => ad.sellerId === user?.id);
 
-  // Fallback for users not in mock data
-  if (!user) {
+  // Fallback for users not in mock data or if authUser is not available
+  if (!user || !authUser) {
     return (
       <div className="p-4 sm:p-6 space-y-6">
         <Card>
           <CardHeader>
             <CardTitle>User Profile</CardTitle>
-            <CardDescription>Could not find user details. This might be a new user not in the mock data.</CardDescription>
+            <CardDescription>Could not find user details or you are not logged in.</CardDescription>
           </CardHeader>
         </Card>
       </div>
     )
   }
+  
+  // Use authUser displayName or email if available
+  const displayName = authUser.displayName || user.name;
+  const displayEmail = authUser.email || "user@example.com";
+
 
   return (
     <div className="p-4 sm:p-6 space-y-6">
       <Card>
         <CardHeader className="flex flex-row items-start gap-4">
           <Avatar className="h-24 w-24">
-            <AvatarImage src={user.avatar} alt={user.name} />
-            <AvatarFallback>{user.name.substring(0, 2)}</AvatarFallback>
+            <AvatarImage src={authUser.photoURL || user.avatar} alt={displayName} />
+            <AvatarFallback>{displayName.substring(0, 2)}</AvatarFallback>
           </Avatar>
           <div className="flex-1">
-            <CardTitle className="text-3xl">{user.name}</CardTitle>
-            <CardDescription>john.doe@example.com</CardDescription>
+            <CardTitle className="text-3xl">{displayName}</CardTitle>
+            <CardDescription>{displayEmail}</CardDescription>
             {user.rating && (
                 <div className="flex items-center gap-2 mt-2 text-yellow-500">
                     {Array.from({ length: 5 }).map((_, i) => (
