@@ -3,7 +3,7 @@
 
 import { useState, useRef, ChangeEvent, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Smile, Type, Pen, Send, Settings2, UploadCloud, Palette } from 'lucide-react';
+import { ArrowLeft, Smile, Type, Pen, Send, Settings2, UploadCloud, Palette, CaseSensitive } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import Image from 'next/image';
@@ -27,17 +27,24 @@ const backgroundColors = [
   'bg-gray-800',
 ];
 
+const fonts = [
+    { name: 'Roboto', className: 'font-roboto' },
+    { name: 'Special Elite', className: 'font-special-elite' },
+    { name: 'Lobster', className: 'font-lobster' },
+]
+
 export default function CreateStatusPage() {
   const router = useRouter();
   const { toast } = useToast();
   const { userId } = useAuth();
   
-  const [statusMode, setStatusMode] = useState<'photo' | 'text'>('photo');
+  const [statusMode, setStatusMode] = useState<'photo' | 'text'>('text');
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [caption, setCaption] = useState('');
   const [textStatus, setTextStatus] = useState('');
   const [textColor, setTextColor] = useState('text-white');
   const [bgColorIndex, setBgColorIndex] = useState(0);
+  const [fontIndex, setFontIndex] = useState(0);
   
   const [isLoading, setIsLoading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -60,15 +67,12 @@ export default function CreateStatusPage() {
       const reader = new FileReader();
       reader.onloadend = () => {
         setImagePreview(reader.result as string);
-        setStatusMode('photo');
       };
       reader.readAsDataURL(file);
     }
   };
   
   useEffect(() => {
-    // If we have an image, we are in photo mode.
-    // If not, we are in text mode.
     setStatusMode(imagePreview ? 'photo' : 'text');
   }, [imagePreview]);
 
@@ -138,20 +142,13 @@ export default function CreateStatusPage() {
     }
   };
   
-  const toggleTextColor = () => {
-    setTextColor(prev => prev === 'text-white' ? 'text-black' : 'text-white');
+  const cycleFont = () => {
+    setFontIndex(prev => (prev + 1) % fonts.length);
   };
 
-  const cycleBackgroundColor = () => {
-    setBgColorIndex(prev => (prev + 1) % backgroundColors.length);
-  };
-  
   const handleTextToolClick = () => {
     if (statusMode === 'photo') {
         setIsTypingTextOverlay(true);
-    } else {
-        // In text mode, clicking the text tool could perhaps change font in the future
-        toggleTextColor();
     }
   }
 
@@ -162,15 +159,20 @@ export default function CreateStatusPage() {
         <Button variant="ghost" size="icon" className="rounded-full" onClick={() => router.back()}>
           <ArrowLeft />
         </Button>
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-2">
           <Button variant="ghost" size="icon" className="rounded-full">
             <Smile />
           </Button>
+           {statusMode === 'text' && (
+              <Button variant="ghost" size="icon" className="rounded-full" onClick={cycleFont}>
+                <CaseSensitive />
+              </Button>
+            )}
           <Button variant="ghost" size="icon" className="rounded-full" onClick={handleTextToolClick}>
             <Type />
           </Button>
            {statusMode === 'text' && (
-              <Button variant="ghost" size="icon" className="rounded-full" onClick={cycleBackgroundColor}>
+              <Button variant="ghost" size="icon" className="rounded-full" onClick={() => setBgColorIndex(prev => (prev + 1) % backgroundColors.length)}>
                 <Palette />
               </Button>
             )}
@@ -180,7 +182,7 @@ export default function CreateStatusPage() {
       {/* Main Content */}
       <main
         className="flex-1 flex items-center justify-center bg-black"
-        onClick={() => statusMode === 'photo' && !imagePreview && fileInputRef.current?.click()}
+        onClick={() => !imagePreview && fileInputRef.current?.click()}
       >
         {statusMode === 'photo' && imagePreview && (
           <>
@@ -219,8 +221,9 @@ export default function CreateStatusPage() {
                     value={textStatus}
                     onChange={(e) => setTextStatus(e.target.value)}
                     className={cn(
-                        "w-full text-center text-4xl font-bold bg-transparent border-none focus-visible:ring-0 focus-visible:ring-offset-0 resize-none",
-                         textColor
+                        "w-full text-center text-5xl font-bold bg-transparent border-none focus-visible:ring-0 focus-visible:ring-offset-0 resize-none",
+                         textColor,
+                         fonts[fontIndex].className,
                     )}
                 />
              </div>
@@ -229,45 +232,64 @@ export default function CreateStatusPage() {
         <Input
           type="file"
           accept="image/*"
-          ref={fileInputRef}
+          ref={fileInputeRef}
           onChange={handleImageChange}
           className="hidden"
         />
       </main>
 
       {/* Footer */}
-      {(imagePreview || statusMode === 'text') && (
+      
         <footer className="absolute bottom-0 left-0 right-0 z-20 p-4 bg-gradient-to-t from-black/50 to-transparent">
-          { statusMode === 'photo' &&
-            <div className="flex items-center gap-2">
-                <div className="flex-1 bg-black/30 rounded-full backdrop-blur-sm">
-                    <Input
-                        type="text"
-                        placeholder="Add a caption..."
-                        value={caption}
-                        onChange={(e) => setCaption(e.target.value)}
-                        className="w-full bg-transparent border-none text-white placeholder:text-neutral-300 focus-visible:ring-0 focus-visible:ring-offset-0"
+          
+           {statusMode === 'text' && (
+             <div className="flex justify-center items-center gap-2 mb-4">
+                {backgroundColors.map((bg, index) => (
+                    <button 
+                        key={bg} 
+                        onClick={() => setBgColorIndex(index)}
+                        className={cn("w-6 h-6 rounded-full", bg, {
+                            'ring-2 ring-white ring-offset-2 ring-offset-black': bgColorIndex === index
+                        })}
+                        aria-label={`Set background ${index + 1}`}
                     />
-                </div>
-            </div>
-          }
+                ))}
+             </div>
+           )}
 
-          <div className={cn("flex items-end justify-between", statusMode === 'photo' ? 'mt-2' : '')}>
-             <Button variant="ghost" size="sm" className="text-xs h-auto px-3 py-1 rounded-full bg-black/30 backdrop-blur-sm">
-                <Settings2 className="w-3 h-3 mr-1" />
-                Status privacy
-             </Button>
-            <Button
-              size="icon"
-              className="rounded-full bg-[#25D366] hover:bg-[#1EBE57] w-12 h-12"
-              onClick={handleSubmit}
-              disabled={isLoading}
-            >
-              {isLoading ? <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-white"></div> : <Send className="text-white" />}
-            </Button>
-          </div>
+          {(imagePreview || statusMode === 'text') && (
+            <>
+            { statusMode === 'photo' &&
+                <div className="flex items-center gap-2">
+                    <div className="flex-1 bg-black/30 rounded-full backdrop-blur-sm">
+                        <Input
+                            type="text"
+                            placeholder="Add a caption..."
+                            value={caption}
+                            onChange={(e) => setCaption(e.target.value)}
+                            className="w-full bg-transparent border-none text-white placeholder:text-neutral-300 focus-visible:ring-0 focus-visible:ring-offset-0"
+                        />
+                    </div>
+                </div>
+            }
+
+            <div className={cn("flex items-end justify-between", statusMode === 'photo' ? 'mt-2' : '')}>
+                <Button variant="ghost" size="sm" className="text-xs h-auto px-3 py-1 rounded-full bg-black/30 backdrop-blur-sm">
+                    <Settings2 className="w-3 h-3 mr-1" />
+                    Status privacy
+                </Button>
+                <Button
+                size="icon"
+                className="rounded-full bg-[#25D366] hover:bg-[#1EBE57] w-12 h-12"
+                onClick={handleSubmit}
+                disabled={isLoading}
+                >
+                {isLoading ? <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-white"></div> : <Send className="text-white" />}
+                </Button>
+            </div>
+            </>
+          )}
         </footer>
-      )}
     </div>
   );
 }
