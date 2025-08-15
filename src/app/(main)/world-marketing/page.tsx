@@ -1,13 +1,17 @@
 
 'use client';
 
+import { useState } from 'react';
 import Image from 'next/image';
 import { statuses, users } from '@/lib/data';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Card, CardHeader, CardContent, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Star } from 'lucide-react';
+import { Star, PlusCircle } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import CreateStatusForm from '@/components/create-status-form';
 
 function timeSince(date: Date) {
   const seconds = Math.floor((new Date().getTime() - date.getTime()) / 1000);
@@ -35,6 +39,7 @@ function timeSince(date: Date) {
 }
 
 export default function WorldMarketingPage() {
+  const [isCreateStatusOpen, setIsCreateStatusOpen] = useState(false);
   const sponsoredStatuses = statuses.filter(s => s.isSponsored);
   const recentUpdates = statuses.filter(s => !s.isSponsored);
 
@@ -53,6 +58,14 @@ export default function WorldMarketingPage() {
   return (
     <div className="p-4 sm:p-6 bg-muted/30 min-h-full">
       <div className="max-w-4xl mx-auto space-y-8">
+        
+        <div className="flex justify-between items-center">
+             <h1 className="text-2xl font-bold">World Marketing</h1>
+             <Button onClick={() => setIsCreateStatusOpen(true)}>
+                <PlusCircle className="mr-2 h-4 w-4" />
+                Create Status
+             </Button>
+        </div>
         
         {/* Sponsored Statuses */}
         {sponsoredStatuses.length > 0 && (
@@ -137,6 +150,18 @@ export default function WorldMarketingPage() {
           </div>
         </div>
       </div>
+      
+      <Dialog open={isCreateStatusOpen} onOpenChange={setIsCreateStatusOpen}>
+        <DialogContent>
+            <DialogHeader>
+                <DialogTitle>Create a new Status</DialogTitle>
+                <DialogDescription>
+                    Upload an image and write a caption. Your status will be visible for 24 hours.
+                </DialogDescription>
+            </DialogHeader>
+            <CreateStatusForm onStatusPosted={() => setIsCreateStatusOpen(false)} />
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
