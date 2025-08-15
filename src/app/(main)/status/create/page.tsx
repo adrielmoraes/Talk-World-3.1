@@ -232,7 +232,7 @@ export default function CreateStatusPage() {
         <Input
           type="file"
           accept="image/*"
-          ref={fileInputeRef}
+          ref={fileInputRef}
           onChange={handleImageChange}
           className="hidden"
         />
