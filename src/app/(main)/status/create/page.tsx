@@ -14,6 +14,8 @@ import { db, storage } from '@/lib/firebase';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import { ref, uploadString, getDownloadURL } from 'firebase/storage';
 import { toPng } from 'html-to-image';
+import { Textarea } from '@/components/ui/textarea';
+
 
 // Predefined background colors for text statuses
 const backgroundColors = [
