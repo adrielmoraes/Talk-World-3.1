@@ -3,7 +3,7 @@
 
 import { useState, useRef, ChangeEvent, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { X, Type, Send, Settings2, UploadCloud, Palette, CaseSensitive, Trash2 } from 'lucide-react';
+import { X, Type, Send, Settings2, UploadCloud, Palette, CaseSensitive, Trash2, Edit } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import Image from 'next/image';
@@ -34,12 +34,17 @@ const fonts = [
     { name: 'Monospace', className: 'font-mono' },
 ]
 
+const colorPalette = ['#FFFFFF', '#000000', '#FF3B30', '#FF9500', '#FFCC00', '#4CD964', '#5AC8FA', '#007AFF', '#5856D6'];
+
+
 interface TextElement {
     id: number;
     text: string;
     position: { x: number; y: number };
     fontIndex: number;
     bgStyle: number; // 0: transparent, 1: solid bg
+    textColor: string;
+    backgroundColor: string;
     isEditing: boolean;
 }
 
@@ -96,6 +101,7 @@ export default function CreateStatusPage() {
     setIsLoading(true);
 
     // Briefly disable editing on all text elements to capture the final state
+    setActiveTextId(null);
     setTextElements(prev => prev.map(t => ({ ...t, isEditing: false })));
 
     try {
@@ -152,6 +158,8 @@ export default function CreateStatusPage() {
             position: { x: 50, y: 50 },
             fontIndex: 0,
             bgStyle: 0,
+            textColor: '#FFFFFF',
+            backgroundColor: '#000000',
             isEditing: true
         };
         setTextElements(prev => [...prev, newText]);
@@ -171,6 +179,10 @@ export default function CreateStatusPage() {
   };
 
   const handleDragStart = (e: React.MouseEvent | React.TouchEvent, id: number) => {
+      // Don't start dragging if we are editing text
+      const editingElement = textElements.find(el => el.id === id);
+      if (editingElement?.isEditing) return;
+
       e.preventDefault();
       const target = e.currentTarget as HTMLElement;
       const rect = target.getBoundingClientRect();
@@ -182,8 +194,9 @@ export default function CreateStatusPage() {
       setDraggingState({ id, offsetX, offsetY });
       setIsTrashVisible(true);
       
-      setTextElements(prev => prev.map(t => ({...t, isEditing: false})));
+      // Deselect any active text
       setActiveTextId(null);
+      setTextElements(prev => prev.map(t => ({...t, isEditing: false})));
   };
 
   const handleDragMove = (e: React.MouseEvent | React.TouchEvent) => {
@@ -252,6 +265,18 @@ export default function CreateStatusPage() {
       }
   }
 
+  const setTextColor = (color: string) => {
+    if (activeTextId) {
+        updateTextElement(activeTextId, { textColor: color });
+    }
+  }
+  
+  const setBgColor = (color: string) => {
+    if (activeTextId) {
+        updateTextElement(activeTextId, { backgroundColor: color });
+    }
+  }
+
   const hasContent = statusMode === 'photo' || textElements.some(t => t.text.trim());
 
   return (
@@ -262,25 +287,44 @@ export default function CreateStatusPage() {
       onTouchEnd={handleDragEnd}
     >
       {/* Header */}
-      <header className="absolute top-0 left-0 right-0 z-20 p-4 flex justify-between items-center bg-gradient-to-b from-black/50 to-transparent">
-        <Button variant="ghost" size="icon" className="rounded-full bg-black/30" onClick={() => router.back()}>
-          <X />
-        </Button>
-        <div className="flex items-center gap-2">
-           {activeTextId && (
-              <Button variant="ghost" size="icon" className="rounded-full bg-black/30" onClick={cycleTextBg}>
-                <CaseSensitive />
-              </Button>
-           )}
-          <Button variant="ghost" size="icon" className="rounded-full bg-black/30" onClick={() => addOrEditText(null)}>
-            <Type />
-          </Button>
-          {statusMode === 'text' && (
-            <Button variant="ghost" size="icon" className="rounded-full bg-black/30" onClick={() => setBgColorIndex(prev => (prev + 1) % backgroundColors.length)}>
-                <Palette />
+      <header className="absolute top-0 left-0 right-0 z-20 p-4 flex flex-col gap-2 bg-gradient-to-b from-black/50 to-transparent">
+        <div className="flex justify-between items-center">
+            <Button variant="ghost" size="icon" className="rounded-full bg-black/30" onClick={() => router.back()}>
+            <X />
             </Button>
-          )}
+            <div className="flex items-center gap-2">
+            {activeTextId && (
+                <>
+                    <Button variant="ghost" size="icon" className="rounded-full bg-black/30" onClick={cycleFont}>
+                        <Type />
+                    </Button>
+                    <Button variant="ghost" size="icon" className="rounded-full bg-black/30" onClick={cycleTextBg}>
+                        <CaseSensitive />
+                    </Button>
+                </>
+            )}
+             {statusMode === 'text' && (
+                <Button variant="ghost" size="icon" className="rounded-full bg-black/30" onClick={() => setBgColorIndex(prev => (prev + 1) % backgroundColors.length)}>
+                    <Palette />
+                </Button>
+            )}
+            <Button variant="ghost" size="icon" className="rounded-full bg-black/30" onClick={() => addOrEditText(null)}>
+                <Edit />
+            </Button>
+            </div>
         </div>
+        {activeTextId && (
+            <div className="flex justify-center items-center gap-2 bg-black/30 rounded-full p-1">
+                {colorPalette.map(color => (
+                    <button
+                        key={color}
+                        style={{ backgroundColor: color }}
+                        className="w-6 h-6 rounded-full border-2 border-white/50"
+                        onClick={() => setTextColor(color)}
+                    />
+                ))}
+            </div>
+        )}
       </header>
 
       {/* Main Content */}
@@ -334,26 +378,35 @@ export default function CreateStatusPage() {
                 onTouchStart={(e) => handleDragStart(e, el.id)}
                 onClick={(e) => { e.stopPropagation(); addOrEditText(el.id); }}
              >
-                <div className={cn(
-                    'px-2 py-1',
-                    el.bgStyle === 1 && 'bg-black/70 rounded-lg'
-                )}>
+                <div 
+                    className={cn(
+                        'px-3 py-1.5',
+                        el.bgStyle === 1 && 'rounded-lg'
+                    )}
+                    style={{ 
+                        backgroundColor: el.bgStyle === 1 ? el.backgroundColor + 'BF' : 'transparent', // BF for ~75% opacity
+                    }}
+                >
                     {el.isEditing ? (
                        <Textarea
                           value={el.text}
                           onChange={(e) => handleTextChange(el.id, e.target.value)}
                           className={cn(
-                            "w-full text-center text-3xl font-bold bg-transparent border-none focus-visible:ring-0 focus-visible:ring-offset-0 resize-none text-white",
+                            "w-full text-center text-3xl font-bold bg-transparent border-none focus-visible:ring-0 focus-visible:ring-offset-0 resize-none",
                              fonts[el.fontIndex].className
                           )}
+                          style={{ color: el.textColor }}
                           autoFocus
                           onBlur={() => updateTextElement(el.id, { isEditing: false })}
                        />
                     ) : (
-                      <p className={cn(
-                          "w-full text-center text-3xl font-bold text-white whitespace-pre-wrap",
+                      <p 
+                        className={cn(
+                          "w-full text-center text-3xl font-bold whitespace-pre-wrap",
                           fonts[el.fontIndex].className
-                      )}>
+                        )}
+                        style={{ color: el.textColor }}
+                      >
                         {el.text || ' '}
                       </p>
                     )}
@@ -403,3 +456,5 @@ export default function CreateStatusPage() {
     </div>
   );
 }
+
+    
