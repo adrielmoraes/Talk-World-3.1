@@ -1,8 +1,8 @@
 
 'use client'
 
-import { useState, useEffect } from 'react'
-import type { Chat } from '@/lib/data'
+import { useState, useEffect, useRef } from 'react'
+import type { Chat, Message } from '@/lib/data'
 import { users } from '@/lib/data'
 import { cn } from '@/lib/utils'
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar'
@@ -14,6 +14,8 @@ import { useToast } from '@/hooks/use-toast'
 import { ScrollArea } from './ui/scroll-area'
 import { Card, CardContent } from './ui/card'
 import { Separator } from './ui/separator'
+import { db } from '@/lib/firebase'
+import { collection, addDoc, query, orderBy, onSnapshot, Timestamp } from 'firebase/firestore'
 
 interface ChatPanelProps {
   chat: Chat
@@ -34,17 +36,45 @@ function formatDate(date: Date) {
 }
 
 export default function ChatPanel({ chat }: ChatPanelProps) {
-  const [messages, setMessages] = useState(chat.messages)
+  const [messages, setMessages] = useState<Message[]>([])
   const [input, setInput] = useState('')
   const [translation, setTranslation] = useState<SuggestTranslationOutput | null>(null)
   const [isTranslating, setIsTranslating] = useState(false)
   const { toast } = useToast()
   const [isMounted, setIsMounted] = useState(false);
+  const scrollAreaRef = useRef<HTMLDivElement>(null);
+
 
   useEffect(() => {
     setIsMounted(true);
-  }, []);
-  
+    const q = query(collection(db, `chats/${chat.id}/messages`), orderBy('timestamp', 'asc'));
+
+    const unsubscribe = onSnapshot(q, (querySnapshot) => {
+      const newMessages: Message[] = [];
+      querySnapshot.forEach((doc) => {
+        const data = doc.data();
+        newMessages.push({
+          id: doc.id,
+          senderId: data.senderId,
+          text: data.text,
+          timestamp: (data.timestamp as Timestamp).toDate(),
+        });
+      });
+      setMessages(newMessages);
+    });
+
+    return () => unsubscribe();
+  }, [chat.id]);
+
+  useEffect(() => {
+    if (scrollAreaRef.current) {
+      scrollAreaRef.current.scrollTo({
+        top: scrollAreaRef.current.scrollHeight,
+        behavior: 'smooth',
+      });
+    }
+  }, [messages]);
+
   const currentUserId = '1'
   const otherUser = users.find(u => u.id === chat.users.find(id => id !== currentUserId))!
 
@@ -71,15 +101,14 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
     }
   };
 
-  const handleSend = () => {
+  const handleSend = async () => {
     if (!input.trim()) return;
     const newMessage = {
-      id: String(messages.length + 1),
       senderId: currentUserId,
       text: input,
-      timestamp: new Date().toISOString(),
+      timestamp: new Date(),
     }
-    setMessages([...messages, newMessage]);
+    await addDoc(collection(db, `chats/${chat.id}/messages`), newMessage);
     setInput('');
     setTranslation(null);
   };
@@ -91,8 +120,8 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
     }
   };
   
-  const groupedMessages: { [key: string]: typeof messages } = messages.reduce((acc, message) => {
-    const messageDate = new Date(message.timestamp);
+  const groupedMessages = messages.reduce((acc, message) => {
+    const messageDate = message.timestamp;
     const formattedDate = isMounted ? formatDate(messageDate) : '';
     if (!acc[formattedDate]) {
       acc[formattedDate] = [];
@@ -120,7 +149,7 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
         </div>
       </header>
 
-      <ScrollArea className="flex-1 p-4">
+      <ScrollArea className="flex-1 p-4" ref={scrollAreaRef}>
         <div className="space-y-4">
           {Object.entries(groupedMessages).map(([date, dateMessages]) => (
             <div key={date}>
@@ -148,7 +177,7 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
                       )}>
                         <p className="text-sm">{message.text}</p>
                         <p className={cn("text-xs mt-1", isCurrentUser ? "text-primary-foreground/70" : "text-muted-foreground")}>
-                          {new Date(message.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          {message.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                         </p>
                       </div>
                        {isCurrentUser && (

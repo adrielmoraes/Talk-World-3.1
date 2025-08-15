@@ -8,7 +8,7 @@ export interface Message {
   id: string;
   senderId: string;
   text: string;
-  timestamp: string;
+  timestamp: Date;
 }
 
 export interface Chat {
@@ -40,24 +40,24 @@ export const chats: Chat[] = [
     id: '1',
     users: ['1', '2'],
     messages: [
-      { id: '1', senderId: '2', text: "Hey! How's it going?", timestamp: '2023-10-27T10:00:00Z' },
-      { id: '2', senderId: '1', text: "Pretty good! Just working on the new project. You?", timestamp: '2023-10-27T10:01:00Z' },
-      { id: '3', senderId: '2', text: "Same here. It's coming along nicely.", timestamp: '2023-10-27T10:02:00Z' },
+      { id: '1', senderId: '2', text: "Hey! How's it going?", timestamp: new Date(new Date().setDate(new Date().getDate() -1)) },
+      { id: '2', senderId: '1', text: "Pretty good! Just working on the new project. You?", timestamp: new Date() },
+      { id: '3', senderId: '2', text: "Same here. It's coming along nicely.", timestamp: new Date() },
     ],
   },
   {
     id: '2',
     users: ['1', '3'],
     messages: [
-      { id: '1', senderId: '3', text: 'Did you see the latest designs?', timestamp: '2023-10-27T11:00:00Z' },
-      { id: '2', senderId: '1', text: 'Yes, they look amazing!', timestamp: '2023-10-27T11:01:00Z' },
+      { id: '1', senderId: '3', text: 'Did you see the latest designs?', timestamp: new Date() },
+      { id: '2', senderId: '1', text: 'Yes, they look amazing!', timestamp: new Date() },
     ],
   },
   {
     id: '3',
     users: ['1', '4'],
     messages: [
-      { id: '1', senderId: '4', text: 'Lunch today?', timestamp: '2023-10-27T12:30:00Z' },
+      { id: '1', senderId: '4', text: 'Lunch today?', timestamp: new Date() },
     ],
   },
 ];
