@@ -38,7 +38,6 @@ export default function CreateStatusPage() {
   const { toast } = useToast();
   const { userId } = useAuth();
   
-  const [statusMode, setStatusMode] = useState<'photo' | 'text'>('text');
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [caption, setCaption] = useState('');
   const [textStatus, setTextStatus] = useState('');
@@ -52,6 +51,7 @@ export default function CreateStatusPage() {
   
   const [isTypingTextOverlay, setIsTypingTextOverlay] = useState(false);
 
+  const statusMode = imagePreview ? 'photo' : 'text';
 
   const handleImageChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -72,11 +72,6 @@ export default function CreateStatusPage() {
     }
   };
   
-  useEffect(() => {
-    setStatusMode(imagePreview ? 'photo' : 'text');
-  }, [imagePreview]);
-
-
   const handleSubmit = async () => {
     if (statusMode === 'photo' && !imagePreview) {
       toast({
@@ -115,6 +110,19 @@ export default function CreateStatusPage() {
       
       const statusId = `status-${Date.now()}`;
       const storageRef = ref(storage, `statuses/${userId}/${statusId}`);
+      
+      // For demonstration purposes, we will add a placeholder rule comment.
+      // In a real scenario, you must configure security rules in your Firebase console.
+      // Example rule for Firebase Storage:
+      // rules_version = '2';
+      // service firebase.storage {
+      //   match /b/{bucket}/o {
+      //     match /statuses/{userId}/{statusId} {
+      //       allow write: if request.auth != null && request.auth.uid == userId;
+      //       allow read; // Or more restrictive read access
+      //     }
+      //   }
+      // }
       
       const uploadResult = await uploadString(storageRef, imageToUpload, 'data_url');
       const downloadURL = await getDownloadURL(uploadResult.ref);
@@ -182,7 +190,7 @@ export default function CreateStatusPage() {
       {/* Main Content */}
       <main
         className="flex-1 flex items-center justify-center bg-black"
-        onClick={() => !imagePreview && fileInputRef.current?.click()}
+        onClick={() => statusMode === 'text' ? {} : !imagePreview && fileInputRef.current?.click()}
       >
         {statusMode === 'photo' && imagePreview && (
           <>
@@ -257,9 +265,9 @@ export default function CreateStatusPage() {
              </div>
            )}
 
-          {(imagePreview || statusMode === 'text') && (
+          {(imagePreview || textStatus) && (
             <>
-            { statusMode === 'photo' &&
+            { statusMode === 'photo' && !isTypingTextOverlay &&
                 <div className="flex items-center gap-2">
                     <div className="flex-1 bg-black/30 rounded-full backdrop-blur-sm">
                         <Input
@@ -293,3 +301,5 @@ export default function CreateStatusPage() {
     </div>
   );
 }
+
+    
