@@ -10,6 +10,7 @@ interface AuthContextType {
   loading: boolean;
   setUser: (user: FirebaseUser | null) => void;
   logout: () => Promise<void>;
+  userId: string | null;
 }
 
 const AuthContext = createContext<AuthContextType>({
@@ -17,15 +18,18 @@ const AuthContext = createContext<AuthContextType>({
   loading: true,
   setUser: () => {},
   logout: async () => {},
+  userId: null,
 });
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<FirebaseUser | null>(null);
   const [loading, setLoading] = useState(true);
+  const [userId, setUserId] = useState<string | null>(null);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       setUser(user);
+      setUserId(user ? user.uid : null);
       setLoading(false);
     });
 
@@ -35,10 +39,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const logout = async () => {
     await signOut(auth);
     setUser(null);
+    setUserId(null);
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, setUser, logout }}>
+    <AuthContext.Provider value={{ user, loading, setUser, logout, userId }}>
       {children}
     </AuthContext.Provider>
   );

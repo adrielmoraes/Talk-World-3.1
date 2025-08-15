@@ -6,10 +6,15 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Search } from 'lucide-react'
 import ChatPanel from '@/components/chat-panel'
+import { useAuth } from '@/hooks/use-auth'
 
 export default function ChatPage() {
+  const { userId } = useAuth()
   const activeChatId = '1' // Simulate an active chat
   const activeChat = chats.find(c => c.id === activeChatId)
+
+  // Get chats where the current user is a participant
+  const userChats = chats.filter(chat => chat.users.includes(userId || ''))
 
   return (
     <div className="flex h-[calc(100vh-3.5rem)]">
@@ -24,8 +29,8 @@ export default function ChatPage() {
         </div>
         <nav className="flex-1 overflow-y-auto">
           <ul className="p-2 space-y-1">
-            {chats.map(chat => {
-              const otherUserId = chat.users.find(id => id !== '1') // Current user is '1'
+            {userChats.map(chat => {
+              const otherUserId = chat.users.find(id => id !== userId)
               const otherUser = users.find(u => u.id === otherUserId)
 
               if (!otherUser) return null

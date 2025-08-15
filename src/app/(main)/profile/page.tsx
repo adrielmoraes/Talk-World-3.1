@@ -1,16 +1,31 @@
+
+'use client'
+
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { marketplaceAds, users } from "@/lib/data";
 import { Edit, Star } from "lucide-react";
 import Image from "next/image";
+import { useAuth } from "@/hooks/use-auth";
 
 export default function ProfilePage() {
-  const user = users.find(u => u.id === '1'); // Assuming current user is '1'
-  const userAds = marketplaceAds.filter(ad => ad.sellerId === user?.id);
+  const { userId } = useAuth();
+  const user = users.find(u => u.id === userId); // Find user from mock data by auth ID
+  const userAds = marketplaceAds.filter(ad => ad.sellerId === userId);
 
+  // Fallback for users not in mock data
   if (!user) {
-    return <div>User not found</div>;
+    return (
+      <div className="p-4 sm:p-6 space-y-6">
+        <Card>
+          <CardHeader>
+            <CardTitle>User Profile</CardTitle>
+            <CardDescription>Could not find user details. This might be a new user not in the mock data.</CardDescription>
+          </CardHeader>
+        </Card>
+      </div>
+    )
   }
 
   return (

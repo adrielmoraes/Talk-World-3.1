@@ -13,7 +13,7 @@ import {
   User,
   PanelLeft,
   LogOut,
-  Image as ImageIcon,
+  ImageIcon,
 } from 'lucide-react'
 import {
   SidebarProvider,
@@ -156,7 +156,7 @@ function MainLayoutContent({ children }: { children: ReactNode }) {
                             <AvatarImage src={user.photoURL || "https://placehold.co/40x40.png"} alt="User avatar" data-ai-hint="male avatar" />
                             <AvatarFallback>{user.displayName ? user.displayName.substring(0,2) : 'U'}</AvatarFallback>
                           </Avatar>
-                          <span className="truncate">{user.displayName || 'User'}</span>
+                          <span className="truncate">{user.displayName || user.phoneNumber || 'User'}</span>
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent className="w-56" align="end" forceMount>

@@ -18,6 +18,7 @@ import { db } from '@/lib/firebase'
 import { collection, addDoc, query, orderBy, onSnapshot, Timestamp, doc, deleteDoc, serverTimestamp } from 'firebase/firestore'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './ui/tooltip'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu'
+import { useAuth } from '@/hooks/use-auth'
 
 
 interface ChatPanelProps {
@@ -52,9 +53,10 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const [recordingTime, setRecordingTime] = useState(0);
   const recordingIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  const { userId } = useAuth();
   
-  const currentUserId = '1'
-  const currentUser = users.find(u => u.id === currentUserId)!
+  const currentUserId = userId;
+  const currentUser = users.find(u => u.id === currentUserId) || { id: userId || '', name: 'You', avatar: '', language: 'en', languageFullName: 'English' };
   const otherUser = users.find(u => u.id === chat.users.find(id => id !== currentUserId))!
 
   useEffect(() => {
@@ -122,7 +124,7 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
   };
   
   const handleSendAudio = async () => {
-    if (audioChunks.length === 0) return;
+    if (audioChunks.length === 0 || !currentUserId) return;
     setIsSending(true);
 
     const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
@@ -173,7 +175,7 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
 
 
   const handleSend = async () => {
-    if (!input.trim()) return;
+    if (!input.trim() || !currentUserId) return;
     setIsSending(true);
 
     const originalText = input;
@@ -291,6 +293,14 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
 
   if (!isMounted) {
     return null;
+  }
+  
+  if (!otherUser) {
+    return (
+        <div className="flex items-center justify-center h-full">
+            <p>Chat participant not found.</p>
+        </div>
+    )
   }
 
   return (
@@ -452,3 +462,4 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
       </div>
     </div>
   )
+}
