@@ -1,8 +1,10 @@
+
 import { users } from '@/lib/data';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { MessageSquare, Phone, Video } from 'lucide-react';
+import Link from 'next/link';
 
 export default function ContactsPage() {
   return (
@@ -25,8 +27,10 @@ export default function ContactsPage() {
                     <p className="text-sm text-muted-foreground">Online</p>
                   </div>
                   <div className="flex gap-2 mt-2">
-                    <Button variant="outline" size="icon">
-                      <MessageSquare className="h-4 w-4" />
+                    <Button asChild variant="outline" size="icon">
+                      <Link href="/chat">
+                        <MessageSquare className="h-4 w-4" />
+                      </Link>
                     </Button>
                     <Button variant="outline" size="icon">
                       <Phone className="h-4 w-4" />
