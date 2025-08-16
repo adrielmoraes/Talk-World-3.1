@@ -6,7 +6,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { users } from '@/lib/data';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
-import { MicOff, PhoneOff, Voicemail, Volume2, UserPlus } from 'lucide-react';
+import { MicOff, PhoneOff, Keypad, Volume2, UserPlus } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export default function CallPage() {
@@ -73,7 +73,7 @@ export default function CallPage() {
             </div>
             
             <div className="flex flex-col items-center gap-8 w-full">
-                <div className="grid grid-cols-3 gap-6 w-full max-w-sm">
+                <div className="grid grid-cols-2 gap-x-12 gap-y-8 w-full max-w-sm">
                     <div className="flex flex-col items-center gap-2">
                         <Button 
                             variant="outline" 
@@ -87,7 +87,7 @@ export default function CallPage() {
                     </div>
                      <div className="flex flex-col items-center gap-2">
                         <Button variant="outline" size="icon" className="h-16 w-16 rounded-full">
-                            <Voicemail className="h-7 w-7" />
+                            <Keypad className="h-7 w-7" />
                         </Button>
                          <span className="text-sm">Keypad</span>
                     </div>
@@ -101,6 +101,12 @@ export default function CallPage() {
                             <Volume2 className="h-7 w-7" />
                         </Button>
                          <span className="text-sm">Speaker</span>
+                    </div>
+                    <div className="flex flex-col items-center gap-2">
+                         <Button variant="outline" size="icon" className="h-16 w-16 rounded-full">
+                            <UserPlus className="h-7 w-7" />
+                        </Button>
+                         <span className="text-sm">Add participant</span>
                     </div>
                 </div>
                 <Button 
