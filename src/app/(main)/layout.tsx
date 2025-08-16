@@ -20,7 +20,7 @@ import {
 import { AuthProvider, useAuth } from '@/hooks/use-auth'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
-import Logo from '../components/logo'
+import Logo from '@/components/logo'
 
 const navItems = [
   { href: '/chat', icon: MessageSquare, label: 'Chat' },
