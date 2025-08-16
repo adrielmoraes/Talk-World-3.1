@@ -79,11 +79,10 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
   useEffect(() => {
     const fetchOtherUser = async () => {
         const otherUserId = chat.users.find(id => id !== currentUserId);
-        if (otherUserId) {
-            const userDoc = await getDoc(doc(db, 'users', otherUserId));
-            if (userDoc.exists()) {
-                setOtherUser(userDoc.data() as User);
-            }
+        if (!otherUserId) return; // Guard clause
+        const userDoc = await getDoc(doc(db, 'users', otherUserId));
+        if (userDoc.exists()) {
+            setOtherUser(userDoc.data() as User);
         }
     };
     fetchOtherUser();
