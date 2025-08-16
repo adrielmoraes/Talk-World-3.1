@@ -387,68 +387,87 @@ function CreateStatusPageContent() {
     // Text mode (no image)
     return null;
   };
+  
+  const handleDoneEditing = () => {
+    setActiveTextId(null);
+    setTextElements(prev => prev.map(t => ({...t, isEditing: false})));
+  }
 
   return (
     <div className="fixed inset-0 bg-black text-white flex flex-col h-full w-full">
       {/* Header */}
-      <header className="absolute top-0 left-0 right-0 z-20 p-4 flex justify-between items-center bg-gradient-to-b from-black/50 to-transparent">
-        <Button variant="ghost" size="icon" className="rounded-full bg-black/30" onClick={() => {
-            if (isTextEditing) {
-                setActiveTextId(null);
-                setTextElements(prev => prev.map(t => ({ ...t, isEditing: false })));
-            } else {
-                router.back();
-            }
-        }}>
-          <X />
-        </Button>
-        <div className="flex items-center gap-2">
-         {!imagePreview && (
-            <Button variant="ghost" size="icon" className="rounded-full bg-black/30" onClick={() => setBgColorIndex(prev => (prev + 1) % backgroundColors.length)}>
-                <Palette />
+      <header className={cn(
+        "absolute top-0 left-0 right-0 z-20 p-4 flex items-center bg-gradient-to-b from-black/50 to-transparent",
+        isTextEditing ? "justify-end" : "justify-between"
+      )}>
+        {!isTextEditing && (
+            <Button variant="ghost" size="icon" className="rounded-full bg-black/30" onClick={() => router.back()}>
+              <X />
             </Button>
         )}
-        <Button variant="ghost" size="icon" className="rounded-full bg-black/30" onClick={cycleTextBg}>
-            <CaseSensitive />
-        </Button>
-        <Button variant="ghost" size="icon" className="rounded-full bg-black/30" onClick={() => addOrEditText(null)}>
-            <Type />
-        </Button>
+        <div className="flex items-center gap-2">
+         {isTextEditing ? (
+             <Button className='rounded-full' onClick={handleDoneEditing}>Done</Button>
+         ) : (
+            <>
+                <Button variant="ghost" size="icon" className="rounded-full bg-black/30" onClick={() => addOrEditText(null)}>
+                    <Type />
+                </Button>
+            </>
+         )}
         </div>
       </header>
       
-      {/* Color Slider - only visible when editing text */}
+      {/* Editing tools - only visible when editing text */}
       {isTextEditing && (
-        <div className="absolute top-1/2 -translate-y-1/2 right-2 z-30 flex flex-col items-center gap-1 bg-black/20 rounded-full p-1">
-            {colorPalette.map(color => (
-                <button
-                    key={color}
-                    style={{ backgroundColor: color }}
-                    className="w-6 h-6 rounded-full border-2 border-white/50"
-                    onClick={() => setTextColor(color)}
-                />
-            ))}
-        </div>
+        <>
+            {/* Color Slider */}
+            <div className="absolute top-1/2 -translate-y-1/2 right-2 z-30 flex flex-col items-center gap-1 bg-black/20 rounded-full p-1">
+                {colorPalette.map(color => (
+                    <button
+                        key={color}
+                        style={{ backgroundColor: color }}
+                        className="w-6 h-6 rounded-full border-2 border-white/50"
+                        onClick={() => setTextColor(color)}
+                    />
+                ))}
+            </div>
+            {/* Font/Style toggles */}
+            <div className='absolute top-16 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 bg-black/30 rounded-full p-2'>
+                 <Button variant="ghost" size="icon" className="rounded-full" onClick={() => setBgColorIndex(prev => (prev + 1) % backgroundColors.length)}>
+                    <Palette />
+                </Button>
+                <Button variant="ghost" size="icon" className="rounded-full" onClick={cycleFont}>
+                    <span className={cn("font-bold text-lg", fonts[activeElement?.fontIndex ?? 0].className)}>Aa</span>
+                </Button>
+                 <Button variant="ghost" size="icon" className="rounded-full" onClick={cycleTextBg}>
+                    <CaseSensitive />
+                </Button>
+            </div>
+        </>
       )}
 
       {/* Main Content */}
-      <main className="flex-1 flex items-center justify-center relative">
+      <main className={cn(
+          "flex-1 flex items-center justify-center relative transition-colors duration-300",
+          isTextEditing && "bg-black/70"
+        )}
+      >
         <div 
           ref={statusPreviewRef}
           className={cn(
             "relative w-full h-full flex items-center justify-center",
-            !imagePreview && backgroundColors[bgColorIndex]
+            !imagePreview && !isTextEditing && backgroundColors[bgColorIndex]
           )}
           onClick={(e) => {
               if (e.target === e.currentTarget && !isTextEditing) {
                 addOrEditText(null);
               } else if (e.target === e.currentTarget && isTextEditing) {
-                 setActiveTextId(null);
-                 setTextElements(prev => prev.map(t => ({...t, isEditing: false})));
+                 handleDoneEditing();
               }
           }}
         >
-          {renderContent()}
+          {!isTextEditing && renderContent()}
           
           {/* Render Text Elements */}
           {textElements.map((el) => (
@@ -459,11 +478,13 @@ function CreateStatusPageContent() {
                   left: `${el.position.x}%`,
                   top: `${el.position.y}%`,
                   transform: `translate(-50%, -50%) scale(${el.scale})`,
-                  cursor: draggingState ? 'grabbing' : 'grab',
+                  cursor: draggingState ? 'grabbing' : (isTextEditing ? 'default' : 'grab'),
+                  pointerEvents: isTextEditing && el.id !== activeTextId ? 'none' : 'auto',
                   width: 'auto',
+                  zIndex: el.id === activeTextId ? 50 : 40,
                 }}
-                onMouseDown={(e) => handleDragStart(e, el.id)}
-                onTouchStart={(e) => handleDragStart(e, el.id)}
+                onMouseDown={(e) => !isTextEditing && handleDragStart(e, el.id)}
+                onTouchStart={(e) => !isTextEditing && handleDragStart(e, el.id)}
                 onClick={(e) => { e.stopPropagation(); addOrEditText(el.id); }}
              >
                 <div 
@@ -485,11 +506,12 @@ function CreateStatusPageContent() {
                           )}
                           style={{ color: el.textColor }}
                           autoFocus
+                          rows={1}
                        />
                     ) : (
                       <p 
                         className={cn(
-                          "w-full text-center text-3xl font-bold whitespace-pre-wrap",
+                          "w-full text-center text-3xl font-bold whitespace-pre-wrap min-h-[44px]",
                           fonts[el.fontIndex].className
                         )}
                         style={{ color: el.textColor }}
@@ -513,7 +535,7 @@ function CreateStatusPageContent() {
       
       {isTrashVisible && (
         <div id="trash-icon" className={cn(
-            "absolute top-16 left-1/2 -translate-x-1/2 z-30 p-4 rounded-full transition-all",
+            "absolute bottom-4 left-1/2 -translate-x-1/2 z-50 p-4 rounded-full transition-all",
             isOverTrash ? 'bg-red-500 scale-125' : 'bg-black/50'
         )}>
             <Trash2 className="w-8 h-8 text-white" />
@@ -521,53 +543,37 @@ function CreateStatusPageContent() {
       )}
 
       {/* Footer */}
-      <footer className="absolute bottom-0 left-0 right-0 z-20 p-4 bg-gradient-to-t from-black/50 to-transparent">
-        {mode === 'camera' && hasCameraPermission ? (
-            <div className="flex justify-center">
-                 <Button
-                    size="icon"
-                    className="w-20 h-20 rounded-full border-4 border-white bg-black/30"
-                    onClick={handleCapture}
-                />
-            </div>
-        ) : (
-          <div className="flex items-end justify-between">
-              <div>
-                {!imagePreview && (
-                   <Button variant="ghost" className="bg-black/30" onClick={() => fileInputRef.current?.click()}>
-                       Status (Contacts)
-                   </Button>
-                )}
-              </div>
-              <Button
-                size="icon"
-                className="rounded-full bg-[#25D366] hover:bg-[#1EBE57] w-12 h-12"
-                onClick={handleSubmit}
-                disabled={isLoading || !hasContent}
-              >
-                {isLoading ? <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-white"></div> : <Send className="text-white" />}
-              </Button>
-          </div>
-        )}
-      </footer>
-
-      {isTextEditing && (
-        <div className="absolute bottom-[calc(env(safe-area-inset-bottom,0rem)+1rem)] left-0 right-0 z-30 flex justify-center items-center gap-2">
-            {fonts.map((font, index) => (
-                <Button
-                    key={font.name}
-                    variant="ghost"
-                    onClick={() => cycleFont(index)}
-                    className={cn(
-                        "rounded-full bg-black/50 text-white",
-                        activeElement?.fontIndex === index && "border-2 border-white"
+     {!isTextEditing && (
+        <footer className="absolute bottom-0 left-0 right-0 z-20 p-4 bg-gradient-to-t from-black/50 to-transparent">
+            {mode === 'camera' && hasCameraPermission ? (
+                <div className="flex justify-center">
+                    <Button
+                        size="icon"
+                        className="w-20 h-20 rounded-full border-4 border-white bg-black/30"
+                        onClick={handleCapture}
+                    />
+                </div>
+            ) : (
+            <div className="flex items-end justify-between">
+                <div>
+                    {!imagePreview && (
+                    <Button variant="ghost" className="bg-black/30" onClick={() => fileInputRef.current?.click()}>
+                        Status (Contacts)
+                    </Button>
                     )}
+                </div>
+                <Button
+                    size="icon"
+                    className="rounded-full bg-[#25D366] hover:bg-[#1EBE57] w-12 h-12"
+                    onClick={handleSubmit}
+                    disabled={isLoading || !hasContent}
                 >
-                    <span className={font.className}>Aa</span>
+                    {isLoading ? <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-white"></div> : <Send className="text-white" />}
                 </Button>
-            ))}
-        </div>
-      )}
+            </div>
+            )}
+        </footer>
+     )}
     </div>
   );
 }
