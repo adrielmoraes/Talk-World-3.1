@@ -465,7 +465,7 @@ function CreateStatusPageContent() {
           ref={statusPreviewRef}
           className={cn(
             "relative w-full h-full flex items-center justify-center overflow-hidden",
-            !imagePreview && !isTextEditing && backgroundColors[bgColorIndex]
+            !imagePreview && mode === 'text' && backgroundColors[bgColorIndex]
           )}
           onClick={(e) => {
               if (e.target === e.currentTarget && !isTextEditing) {
@@ -475,7 +475,7 @@ function CreateStatusPageContent() {
               }
           }}
         >
-          {!isTextEditing && renderContent()}
+          {renderContent()}
           
           {/* Render Text Elements */}
           {textElements.map((el) => (
@@ -565,7 +565,7 @@ function CreateStatusPageContent() {
             ) : (
             <div className="flex items-end justify-between">
                 <div>
-                    {!imagePreview && (
+                    {mode === 'text' && (
                     <Button variant="ghost" className="bg-black/30" onClick={() => fileInputRef.current?.click()}>
                         Status (Contacts)
                     </Button>
