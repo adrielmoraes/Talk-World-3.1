@@ -305,11 +305,11 @@ function CreateStatusPageContent() {
     }
   }, [draggingState, isOverTrash]);
 
-  const cycleFont = () => {
+  const cycleFont = (fontIndex?: number) => {
     if (activeTextId) {
       const currentElement = textElements.find(t => t.id === activeTextId);
       if (currentElement) {
-        const nextFontIndex = (currentElement.fontIndex + 1) % fonts.length;
+        const nextFontIndex = fontIndex ?? (currentElement.fontIndex + 1) % fonts.length;
         updateTextElement(activeTextId, { fontIndex: nextFontIndex });
       }
     }
@@ -341,6 +341,8 @@ function CreateStatusPageContent() {
   }
   
   const hasContent = imagePreview || textElements.some(t => t.text.trim());
+  const activeElement = textElements.find(t => t.id === activeTextId);
+  const isTextEditing = activeElement?.isEditing ?? false;
 
   const renderContent = () => {
     if (mode === 'camera') {
@@ -389,51 +391,45 @@ function CreateStatusPageContent() {
   return (
     <div className="fixed inset-0 bg-black text-white flex flex-col h-full w-full">
       {/* Header */}
-      <header className="absolute top-0 left-0 right-0 z-20 p-4 flex flex-col gap-2 bg-gradient-to-b from-black/50 to-transparent">
-        <div className="flex justify-between items-center">
-            <Button variant="ghost" size="icon" className="rounded-full bg-black/30" onClick={() => router.back()}>
-            <X />
+      <header className="absolute top-0 left-0 right-0 z-20 p-4 flex justify-between items-center bg-gradient-to-b from-black/50 to-transparent">
+        <Button variant="ghost" size="icon" className="rounded-full bg-black/30" onClick={() => {
+            if (isTextEditing) {
+                setActiveTextId(null);
+                setTextElements(prev => prev.map(t => ({ ...t, isEditing: false })));
+            } else {
+                router.back();
+            }
+        }}>
+          <X />
+        </Button>
+        <div className="flex items-center gap-2">
+         {!imagePreview && (
+            <Button variant="ghost" size="icon" className="rounded-full bg-black/30" onClick={() => setBgColorIndex(prev => (prev + 1) % backgroundColors.length)}>
+                <Palette />
             </Button>
-            <div className="flex items-center gap-2">
-            {activeTextId && (
-                <>
-                    <Button variant="ghost" size="icon" className="rounded-full bg-black/30" onClick={() => changeTextScale(0.1)}>
-                        <ZoomIn />
-                    </Button>
-                    <Button variant="ghost" size="icon" className="rounded-full bg-black/30" onClick={() => changeTextScale(-0.1)}>
-                        <ZoomOut />
-                    </Button>
-                    <Button variant="ghost" size="icon" className="rounded-full bg-black/30" onClick={cycleFont}>
-                        <Type />
-                    </Button>
-                    <Button variant="ghost" size="icon" className="rounded-full bg-black/30" onClick={cycleTextBg}>
-                        <CaseSensitive />
-                    </Button>
-                </>
-            )}
-             {!imagePreview && (
-                <Button variant="ghost" size="icon" className="rounded-full bg-black/30" onClick={() => setBgColorIndex(prev => (prev + 1) % backgroundColors.length)}>
-                    <Palette />
-                </Button>
-            )}
-            <Button variant="ghost" size="icon" className="rounded-full bg-black/30" onClick={() => addOrEditText(null)}>
-                <Edit />
-            </Button>
-            </div>
-        </div>
-        {activeTextId && (
-            <div className="flex justify-center items-center gap-2 bg-black/30 rounded-full p-1">
-                {colorPalette.map(color => (
-                    <button
-                        key={color}
-                        style={{ backgroundColor: color }}
-                        className="w-6 h-6 rounded-full border-2 border-white/50"
-                        onClick={() => setTextColor(color)}
-                    />
-                ))}
-            </div>
         )}
+        <Button variant="ghost" size="icon" className="rounded-full bg-black/30" onClick={cycleTextBg}>
+            <CaseSensitive />
+        </Button>
+        <Button variant="ghost" size="icon" className="rounded-full bg-black/30" onClick={() => addOrEditText(null)}>
+            <Type />
+        </Button>
+        </div>
       </header>
+      
+      {/* Color Slider - only visible when editing text */}
+      {isTextEditing && (
+        <div className="absolute top-1/2 -translate-y-1/2 right-2 z-30 flex flex-col items-center gap-1 bg-black/20 rounded-full p-1">
+            {colorPalette.map(color => (
+                <button
+                    key={color}
+                    style={{ backgroundColor: color }}
+                    className="w-6 h-6 rounded-full border-2 border-white/50"
+                    onClick={() => setTextColor(color)}
+                />
+            ))}
+        </div>
+      )}
 
       {/* Main Content */}
       <main className="flex-1 flex items-center justify-center relative">
@@ -444,9 +440,11 @@ function CreateStatusPageContent() {
             !imagePreview && backgroundColors[bgColorIndex]
           )}
           onClick={(e) => {
-              if (e.target === e.currentTarget) {
-                setActiveTextId(null);
-                setTextElements(prev => prev.map(t => ({...t, isEditing: false})));
+              if (e.target === e.currentTarget && !isTextEditing) {
+                addOrEditText(null);
+              } else if (e.target === e.currentTarget && isTextEditing) {
+                 setActiveTextId(null);
+                 setTextElements(prev => prev.map(t => ({...t, isEditing: false})));
               }
           }}
         >
@@ -487,7 +485,6 @@ function CreateStatusPageContent() {
                           )}
                           style={{ color: el.textColor }}
                           autoFocus
-                          onBlur={() => updateTextElement(el.id, { isEditing: false })}
                        />
                     ) : (
                       <p 
@@ -516,7 +513,7 @@ function CreateStatusPageContent() {
       
       {isTrashVisible && (
         <div id="trash-icon" className={cn(
-            "absolute bottom-24 left-1/2 -translate-x-1/2 z-30 p-4 rounded-full transition-all",
+            "absolute top-16 left-1/2 -translate-x-1/2 z-30 p-4 rounded-full transition-all",
             isOverTrash ? 'bg-red-500 scale-125' : 'bg-black/50'
         )}>
             <Trash2 className="w-8 h-8 text-white" />
@@ -533,22 +530,44 @@ function CreateStatusPageContent() {
                     onClick={handleCapture}
                 />
             </div>
-        ) : hasContent ? (
+        ) : (
           <div className="flex items-end justify-between">
-              <Button variant="ghost" size="icon" className="rounded-full bg-black/30" onClick={() => fileInputRef.current?.click()}>
-                  <UploadCloud />
-              </Button>
+              <div>
+                {!imagePreview && (
+                   <Button variant="ghost" className="bg-black/30" onClick={() => fileInputRef.current?.click()}>
+                       Status (Contacts)
+                   </Button>
+                )}
+              </div>
               <Button
                 size="icon"
                 className="rounded-full bg-[#25D366] hover:bg-[#1EBE57] w-12 h-12"
                 onClick={handleSubmit}
-                disabled={isLoading}
+                disabled={isLoading || !hasContent}
               >
                 {isLoading ? <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-white"></div> : <Send className="text-white" />}
               </Button>
           </div>
-        ) : null}
+        )}
       </footer>
+
+      {isTextEditing && (
+        <div className="absolute bottom-[calc(env(safe-area-inset-bottom,0rem)+1rem)] left-0 right-0 z-30 flex justify-center items-center gap-2">
+            {fonts.map((font, index) => (
+                <Button
+                    key={font.name}
+                    variant="ghost"
+                    onClick={() => cycleFont(index)}
+                    className={cn(
+                        "rounded-full bg-black/50 text-white",
+                        activeElement?.fontIndex === index && "border-2 border-white"
+                    )}
+                >
+                    <span className={font.className}>Aa</span>
+                </Button>
+            ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -561,3 +580,5 @@ export default function CreateStatusPage() {
         </React.Suspense>
     )
 }
+
+    
