@@ -110,7 +110,7 @@ export default function ProfileSetupPage() {
                     <AvatarImage src={avatarPreview || user?.photoURL || undefined} alt="Avatar" />
                     <AvatarFallback className="text-4xl">
                       {form.watch("name")?.charAt(0).toUpperCase() || <Camera className="h-12 w-12 text-muted-foreground"/>}
-                    </Farallback>
+                    </AvatarFallback>
                   </Avatar>
                   <div className="absolute bottom-1 right-1 bg-primary text-primary-foreground p-2 rounded-full">
                     <Camera className="h-4 w-4" />
