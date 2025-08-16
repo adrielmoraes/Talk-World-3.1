@@ -19,6 +19,7 @@ import { collection, addDoc, query, orderBy, onSnapshot, Timestamp, doc, deleteD
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './ui/tooltip'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu'
 import { useAuth } from '@/hooks/use-auth'
+import VoiceMessagePlayer from './voice-message-player'
 
 
 interface ChatPanelProps {
@@ -231,7 +232,7 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
   
   const getMessageText = (message: Message) => {
     if (message.isVoiceMessage) {
-        return "Voice Message";
+        return message.text;
     }
     // If we want to show original text, return it
     if (showOriginal[message.id]) {
@@ -345,7 +346,7 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
                             </div>
                            )}
                            {message.isVoiceMessage && message.audioUrl ? (
-                             <audio controls src={message.audioUrl} className="max-w-full" />
+                             <VoiceMessagePlayer audioUrl={message.audioUrl} userAvatar={sender?.avatar}/>
                            ) : (
                             <p className="text-sm text-gray-800">{getMessageText(message)}</p>
                            )}
@@ -463,3 +464,5 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
     </div>
   )
 }
+
+    
