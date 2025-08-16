@@ -33,8 +33,8 @@ function MainLayoutContent({ children }: { children: ReactNode }) {
   const router = useRouter()
   const { user, loading } = useAuth()
 
-  // Don't render layout for full-screen status creation
-  if (pathname === '/status/create') {
+  // Don't render layout for full-screen pages like status creation or calls
+  if (pathname.startsWith('/status/create') || pathname.startsWith('/call/')) {
     return <>{children}</>;
   }
 

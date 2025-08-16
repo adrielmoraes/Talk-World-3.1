@@ -5,7 +5,7 @@ import { users } from '@/lib/data';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { MessageSquare, Phone, PhoneCall, Video } from 'lucide-react';
+import { MessageSquare, Phone, PhoneCall } from 'lucide-react';
 import Link from 'next/link';
 import { Separator } from '@/components/ui/separator';
 
@@ -39,9 +39,11 @@ export default function ContactsPage() {
                         <span className="sr-only">Chat</span>
                       </Link>
                     </Button>
-                    <Button variant="outline" size="icon" className="h-10 w-10">
-                      <Phone className="h-5 w-5" />
-                       <span className="sr-only">Voice Call</span>
+                    <Button asChild variant="outline" size="icon" className="h-10 w-10">
+                      <Link href={`/call/${user.id}`}>
+                        <Phone className="h-5 w-5" />
+                        <span className="sr-only">Voice Call</span>
+                      </Link>
                     </Button>
                   </div>
                 </div>
