@@ -20,6 +20,7 @@ import {
 import { AuthProvider, useAuth } from '@/hooks/use-auth'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
+import Logo from '../components/logo'
 
 const navItems = [
   { href: '/chat', icon: MessageSquare, label: 'Chat' },
@@ -75,7 +76,10 @@ function MainLayoutContent({ children }: { children: ReactNode }) {
       '--nav-height': '4rem',
     } as React.CSSProperties}>
       <header className="fixed top-0 left-0 right-0 z-20 flex items-center justify-between h-[var(--header-height)] px-4 bg-primary text-primary-foreground shadow-md">
-         <h1 className="text-xl font-bold">{getHeaderTitle()}</h1>
+         <div className="flex items-center gap-2">
+            <Logo />
+            <h1 className="text-xl font-bold">{getHeaderTitle()}</h1>
+         </div>
          <div className="flex items-center gap-2">
             <Button asChild variant="ghost" size="icon">
                 <Link href="/status/create?mode=camera">
