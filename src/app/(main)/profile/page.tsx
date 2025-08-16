@@ -1,22 +1,31 @@
 
 'use client'
 
+import { useState } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { marketplaceAds, users } from "@/lib/data";
-import { Edit, Star } from "lucide-react";
+import { Edit, Star, Camera, Save, X, Phone, Mail, Languages } from "lucide-react";
 import Image from "next/image";
 import { useAuth } from "@/hooks/use-auth";
+import { Input } from "@/components/ui/input";
+import { useToast } from "@/hooks/use-toast";
+import { Separator } from "@/components/ui/separator";
 
 export default function ProfilePage() {
   const { user: authUser } = useAuth();
-  // For the demo, we associate the first mock user (id: '1') with the logged-in Firebase user.
-  // In a real app, you'd fetch a user profile from Firestore using authUser.uid.
+  const { toast } = useToast();
+  
   const user = users.find(u => u.id === '1'); 
   const userAds = marketplaceAds.filter(ad => ad.sellerId === user?.id);
+  
+  const [isEditing, setIsEditing] = useState(false);
+  
+  // Initialize state with authUser data or fallbacks
+  const [displayName, setDisplayName] = useState(authUser?.displayName || user?.name || 'User');
+  const [tempDisplayName, setTempDisplayName] = useState(displayName);
 
-  // Fallback for users not in mock data or if authUser is not available
   if (!user || !authUser) {
     return (
       <div className="p-4 sm:p-6">
@@ -30,43 +39,111 @@ export default function ProfilePage() {
     )
   }
   
-  // Use authUser displayName or email if available
-  const displayName = authUser.displayName || user.name;
   const displayEmail = authUser.email || "user@example.com";
+  const displayPhone = authUser.phoneNumber || "No phone number linked";
+  const displayLanguage = user.languageFullName;
 
+  const handleEditToggle = () => {
+    if (isEditing) {
+        // If canceling, reset temp name
+        setTempDisplayName(displayName);
+    }
+    setIsEditing(!isEditing);
+  }
+
+  const handleSave = () => {
+    setDisplayName(tempDisplayName);
+    // In a real app, you would call a function to update the user's profile in Firebase Auth and Firestore.
+    // e.g., updateProfile(auth.currentUser, { displayName: tempDisplayName });
+    toast({
+        title: "Profile Updated",
+        description: "Your information has been saved successfully.",
+    });
+    setIsEditing(false);
+  }
 
   return (
     <div className="p-4 sm:p-6 bg-muted/30 min-h-full">
       <Card className="max-w-4xl mx-auto">
-        <CardHeader className="flex flex-col sm:flex-row items-center gap-6 text-center sm:text-left">
-          <Avatar className="h-28 w-28 border-4 border-primary/50">
-            <AvatarImage src={authUser.photoURL || user.avatar} alt={displayName} />
-            <AvatarFallback>{displayName.substring(0, 2).toUpperCase()}</AvatarFallback>
-          </Avatar>
-          <div className="flex-1">
-            <CardTitle className="text-3xl font-bold">{displayName}</CardTitle>
-            <CardDescription className="text-base mt-1">{displayEmail}</CardDescription>
-            {user.rating && (
-                <div className="flex items-center gap-2 mt-3 justify-center sm:justify-start">
-                    <div className="flex items-center gap-0.5 text-yellow-500">
-                      {Array.from({ length: 5 }).map((_, i) => (
-                          <Star key={i} className={`w-5 h-5 ${i < Math.round(user.rating!) ? 'fill-current' : 'fill-muted stroke-muted-foreground'}`} />
-                      ))}
+        <CardHeader className="text-center">
+            <div className="relative w-32 h-32 mx-auto">
+                 <Avatar className="h-full w-full border-4 border-primary/50">
+                    <AvatarImage src={authUser.photoURL || user.avatar} alt={displayName} />
+                    <AvatarFallback>{displayName.substring(0, 2).toUpperCase()}</AvatarFallback>
+                </Avatar>
+                <Button variant="outline" size="icon" className="absolute bottom-1 right-1 h-8 w-8 rounded-full bg-background">
+                    <Camera className="h-4 w-4" />
+                    <span className="sr-only">Change profile picture</span>
+                </Button>
+            </div>
+            
+            <div className="mt-4">
+                {isEditing ? (
+                     <Input 
+                        className="text-3xl font-bold text-center w-80 mx-auto"
+                        value={tempDisplayName}
+                        onChange={(e) => setTempDisplayName(e.target.value)}
+                    />
+                ) : (
+                    <CardTitle className="text-3xl font-bold">{displayName}</CardTitle>
+                )}
+                 {user.rating && (
+                    <div className="flex items-center gap-2 mt-3 justify-center">
+                        <div className="flex items-center gap-0.5 text-yellow-500">
+                          {Array.from({ length: 5 }).map((_, i) => (
+                              <Star key={i} className={`w-5 h-5 ${i < Math.round(user.rating!) ? 'fill-current' : 'fill-muted stroke-muted-foreground'}`} />
+                          ))}
+                        </div>
+                         <span className="text-muted-foreground text-sm font-semibold">
+                            {user.rating.toFixed(1)} 
+                            <span className="font-normal"> ({user.reviews} reviews)</span>
+                         </span>
                     </div>
-                     <span className="text-muted-foreground text-sm font-semibold">
-                        {user.rating.toFixed(1)} 
-                        <span className="font-normal"> ({user.reviews} reviews)</span>
-                     </span>
-                </div>
-            )}
-          </div>
-           <Button variant="outline" size="sm" className="mt-4 sm:mt-0 sm:ml-auto">
-              <Edit className="mr-2 h-4 w-4" />
-              Edit Profile
-            </Button>
+                )}
+            </div>
         </CardHeader>
         <CardContent className="pt-6">
-           <h2 className="text-2xl font-bold mb-4">Your Marketplace Ads</h2>
+            <div className="border rounded-lg p-4 space-y-4">
+                 <h3 className="text-lg font-semibold mb-2">Contact Information</h3>
+                 <div className="flex items-center gap-4">
+                    <Mail className="w-5 h-5 text-muted-foreground" />
+                    <span className="flex-1 text-muted-foreground">{displayEmail}</span>
+                 </div>
+                 <Separator />
+                 <div className="flex items-center gap-4">
+                    <Phone className="w-5 h-5 text-muted-foreground" />
+                    <span className="flex-1 text-muted-foreground">{displayPhone}</span>
+                 </div>
+                 <Separator />
+                 <div className="flex items-center gap-4">
+                    <Languages className="w-5 h-5 text-muted-foreground" />
+                    <span className="flex-1 text-muted-foreground">{displayLanguage}</span>
+                 </div>
+            </div>
+
+            <div className="mt-6 flex justify-center gap-4">
+                {isEditing ? (
+                    <>
+                         <Button onClick={handleSave}>
+                            <Save className="mr-2 h-4 w-4" />
+                            Save Changes
+                        </Button>
+                        <Button variant="ghost" onClick={handleEditToggle}>
+                            <X className="mr-2 h-4 w-4" />
+                            Cancel
+                        </Button>
+                    </>
+                ) : (
+                    <Button variant="outline" onClick={handleEditToggle}>
+                      <Edit className="mr-2 h-4 w-4" />
+                      Edit Profile
+                    </Button>
+                )}
+            </div>
+
+           <Separator className="my-8"/>
+
+           <h2 className="text-2xl font-bold mb-4 text-center sm:text-left">Your Marketplace Ads</h2>
             {userAds.length > 0 ? (
               <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
                 {userAds.map(ad => (
