@@ -4,7 +4,7 @@
 import * as React from 'react';
 import { useState, useRef, ChangeEvent, useEffect } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { X, Type, Send, UploadCloud, Palette, CaseSensitive, Trash2, Edit, Camera, ZoomIn, ZoomOut, AlertTriangle } from 'lucide-react';
+import { X, Type, Send, UploadCloud, Palette, CaseSensitive, Trash2, Edit, Camera, ZoomIn, ZoomOut, AlertTriangle, CameraRotate } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import Image from 'next/image';
@@ -38,7 +38,7 @@ const fonts = [
 
 const colorPalette = ['#FFFFFF', '#000000', '#FF3B30', '#FF9500', '#FFCC00', '#4CD964', '#5AC8FA', '#007AFF', '#5856D6'];
 
-const MAX_VIDEO_DURATION = 15000; // 15 seconds
+const MAX_VIDEO_DURATION = 45000; // 45 seconds
 
 interface TextElement {
     id: number;
@@ -76,6 +76,7 @@ function CreateStatusPageContent() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
+  const [cameraFacingMode, setCameraFacingMode] = useState<'user' | 'environment'>('environment');
 
   const [draggingState, setDraggingState] = useState<{ id: number; offsetX: number; offsetY: number } | null>(null);
   const [isTrashVisible, setIsTrashVisible] = useState(false);
@@ -88,42 +89,56 @@ function CreateStatusPageContent() {
   const captureButtonTimerRef = useRef<NodeJS.Timeout | null>(null);
   const recordingIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
+  const stopCurrentStream = () => {
+    if (videoRef.current?.srcObject) {
+      const stream = videoRef.current.srcObject as MediaStream;
+      stream.getTracks().forEach(track => track.stop());
+      videoRef.current.srcObject = null;
+    }
+  };
+
+  const getCameraPermission = async (facingMode: 'user' | 'environment') => {
+      try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          throw new Error('Camera API not available in this browser.');
+        }
+
+        stopCurrentStream();
+
+        const stream = await navigator.mediaDevices.getUserMedia({ 
+            video: { facingMode: facingMode }, 
+            audio: true 
+        });
+        setHasCameraPermission(true);
+
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+        }
+      } catch (error) {
+        console.error('Error accessing camera:', error);
+        setHasCameraPermission(false);
+        toast({
+          variant: 'destructive',
+          title: 'Camera Access Denied',
+          description: 'Please enable camera permissions in your browser settings to use this feature.',
+        });
+      }
+    };
+
 
   useEffect(() => {
     if (mode === 'camera') {
-      const getCameraPermission = async () => {
-        try {
-          if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-            throw new Error('Camera API not available in this browser.');
-          }
-          const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-          setHasCameraPermission(true);
-
-          if (videoRef.current) {
-            videoRef.current.srcObject = stream;
-          }
-        } catch (error) {
-          console.error('Error accessing camera:', error);
-          setHasCameraPermission(false);
-          toast({
-            variant: 'destructive',
-            title: 'Camera Access Denied',
-            description: 'Please enable camera permissions in your browser settings to use this feature.',
-          });
-        }
-      };
-
-      getCameraPermission();
-      
-      return () => {
-        // Clean up camera stream
-        if (videoRef.current?.srcObject) {
-            const stream = videoRef.current.srcObject as MediaStream;
-            stream.getTracks().forEach(track => track.stop());
-        }
-      }
+      getCameraPermission(cameraFacingMode);
     }
-  }, [mode, toast]);
+    
+    return () => {
+      stopCurrentStream();
+    }
+  }, [mode, cameraFacingMode, toast]);
+
+  const handleSwitchCamera = () => {
+    setCameraFacingMode(prev => (prev === 'user' ? 'environment' : 'user'));
+  };
 
 
   const handleImageChange = (e: ChangeEvent<HTMLInputElement>) => {
@@ -160,8 +175,7 @@ function CreateStatusPageContent() {
         setImagePreview(dataUrl);
         setVideoPreview(null);
         setMode('photo'); // Switch to editor mode
-        const stream = video.srcObject as MediaStream;
-        stream.getTracks().forEach(track => track.stop());
+        stopCurrentStream();
       }
     }
   };
@@ -186,8 +200,7 @@ function CreateStatusPageContent() {
               setVideoPreview(videoUrl);
               setImagePreview(null);
               setMode('photo'); // Switch to editor/preview mode
-              const stream = videoRef.current?.srcObject as MediaStream;
-              stream.getTracks().forEach(track => track.stop());
+              stopCurrentStream();
           };
 
           mediaRecorderRef.current.start();
@@ -227,7 +240,9 @@ function CreateStatusPageContent() {
       if (isRecordingVideo) {
           stopRecording();
       } else {
-          handlePhotoCapture();
+          // This ensures that a short press (click) triggers photo capture.
+          // It's called on mouse/touch up, but the timer check prevents it from firing after a long press.
+          if (!isRecordingVideo) handlePhotoCapture();
       }
   };
   
@@ -652,7 +667,7 @@ function CreateStatusPageContent() {
      {!isTextEditing && (
         <footer className="absolute bottom-0 left-0 right-0 z-20 p-4 bg-gradient-to-t from-black/50 to-transparent">
             {mode === 'camera' && hasCameraPermission ? (
-                <div className="flex justify-center items-center">
+                <div className="flex justify-center items-center relative">
                     <div className="relative w-20 h-20">
                       <svg className="absolute inset-0 w-full h-full" viewBox="0 0 100 100">
                         <circle
@@ -687,6 +702,14 @@ function CreateStatusPageContent() {
                           onTouchEnd={handleCaptureButtonRelease}
                       />
                     </div>
+                     <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={handleSwitchCamera}
+                        className="absolute right-4 bottom-1/2 translate-y-1/2 rounded-full bg-black/40 hover:bg-black/60"
+                      >
+                        <CameraRotate className="w-6 h-6" />
+                      </Button>
                 </div>
             ) : (
             <div className="flex items-end justify-between">
