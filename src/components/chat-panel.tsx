@@ -218,25 +218,42 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
       setAudioChunks([]);
 
       try {
+        const needsTranslation = currentUser.language !== otherUser.language;
         let audioUrlToSend = base64Audio;
-        let textToSend = `Voice message`;
+        let textToSend = `Voice message (${new Date(recordingTime * 1000).toISOString().substr(14, 5)})`;
+        let translations = {};
 
-        if(currentUser.language !== otherUser.language) {
+        if(needsTranslation) {
           const result = await processVoiceMessage({
             audioDataUri: base64Audio,
             sourceLanguage: currentUser.languageFullName,
             targetLanguage: otherUser.languageFullName,
           });
-          audioUrlToSend = result.translatedAudioUri;
-          textToSend = result.transcript;
+          audioUrlToSend = result.translatedAudioUri; // The audio for the other user is the translated one
+          textToSend = result.transcript; // The "text" is the original transcript
+          translations = {
+            [otherUser.language]: result.transcript // For now, we store the same transcript
+          }
+
+        } else {
+           // For non-translation, we still process to get a transcript
+           const result = await processVoiceMessage({
+            audioDataUri: base64Audio,
+            sourceLanguage: currentUser.languageFullName,
+            targetLanguage: currentUser.languageFullName, // Translate to same language just for STT
+           });
+           textToSend = result.transcript;
+           audioUrlToSend = base64Audio; // Send original audio
         }
 
         const newMessage: Omit<Message, 'id' | 'timestamp'> & { timestamp: any } = {
           senderId: currentUserId,
-          text: textToSend,
+          text: textToSend, // Store original transcript as the main text
           timestamp: serverTimestamp(),
           isVoiceMessage: true,
-          audioUrl: audioUrlToSend,
+          audioUrl: audioUrlToSend, // URL of audio (translated or original) for the recipient
+          originalAudioUrl: base64Audio, // Store original audio for the sender
+          translations: translations,
           status: 'sent',
         };
         await addDoc(collection(db, `chats/${chat.id}/messages`), newMessage);
@@ -282,7 +299,8 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
     }
 
     try {
-       if (currentUser.language !== otherUser.language) {
+       const needsTranslation = currentUser.language !== otherUser.language;
+       if (needsTranslation) {
           const result = await suggestTranslation({
             text: originalText,
             sourceLanguage: currentUser.languageFullName,
@@ -295,9 +313,7 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
         senderId: currentUserId,
         text: originalText,
         timestamp: serverTimestamp(),
-        translations: {
-          [otherUser.language]: translatedText,
-        },
+        translations: needsTranslation ? { [otherUser.language]: translatedText } : {},
         status: 'sent',
         ...(replyInfo && { replyTo: replyInfo })
       }
@@ -330,7 +346,7 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
 
   const getMessageText = (message: Message) => {
     if (message.isVoiceMessage) {
-        return message.text;
+        return message.text; // Always show transcript for voice messages
     }
     // If we want to show original text, return it
     if (showOriginal[message.id]) {
@@ -342,6 +358,15 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
     }
     // Otherwise, show the translation for the current user's language, or fallback to original
     return message.translations?.[currentUser.language] || message.text;
+  }
+
+  const getAudioUrl = (message: Message) => {
+    // Current user always listens to the original audio they sent.
+    if(message.senderId === currentUserId) {
+        return message.originalAudioUrl || message.audioUrl;
+    }
+    // The other user listens to the audioUrl (which could be translated).
+    return message.audioUrl;
   }
 
   const handleCopy = (text: string) => {
@@ -446,8 +471,10 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
                             </div>
                            )}
                            
-                           {message.isVoiceMessage && message.audioUrl ? (
-                             <VoiceMessagePlayer audioUrl={message.audioUrl} userAvatar={sender?.avatar}/>
+                           {message.isVoiceMessage ? (
+                             getAudioUrl(message) ? (
+                                <VoiceMessagePlayer audioUrl={getAudioUrl(message)!} userAvatar={sender?.avatar}/>
+                             ) : ( <p className="text-sm text-gray-500 italic">Audio processing...</p> )
                            ) : (
                              <div className="flex items-end gap-2">
                                <p className="text-sm text-gray-800 flex-1">{getMessageText(message)}</p>
@@ -585,5 +612,3 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
     </div>
   )
 }
-
-    

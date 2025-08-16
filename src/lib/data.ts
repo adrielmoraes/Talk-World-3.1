@@ -22,6 +22,7 @@ export interface Message {
     user: string;
   };
   audioUrl?: string;
+  originalAudioUrl?: string; // To store the sender's original audio
   isVoiceMessage?: boolean;
 }
 

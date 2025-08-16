@@ -6,7 +6,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { users } from '@/lib/data';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
-import { Mic, MicOff, PhoneOff, SwitchCamera, VideoOff } from 'lucide-react';
+import { Mic, MicOff, PhoneOff, Video, VideoOff, SwitchCamera } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/hooks/use-auth';
@@ -14,7 +14,7 @@ import { processVoiceMessage } from '@/ai/flows/process-voice-message';
 import VoiceMessagePlayer from '@/components/voice-message-player';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
-const RECORDING_INTERVAL = 5000; // 5 seconds
+const RECORDING_INTERVAL = 5000; // Process audio every 5 seconds
 
 export default function VideoCallPage() {
   const router = useRouter();
@@ -37,20 +37,25 @@ export default function VideoCallPage() {
   const [isProcessing, setIsProcessing] = useState(false);
 
   const localVideoRef = useRef<HTMLVideoElement>(null);
-  const remoteVideoRef = useRef<HTMLVideoElement>(null);
+  const remoteVideoRef = useRef<HTMLVideoElement>(null); // For a real app, this would come from WebRTC
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const recordingIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const localStreamRef = useRef<MediaStream | null>(null);
 
+  const needsTranslation = currentUser?.language !== contact?.language;
+
+  // Stop all media tracks
   const stopAllStreams = () => {
     if (localStreamRef.current) {
       localStreamRef.current.getTracks().forEach((track) => track.stop());
       localStreamRef.current = null;
     }
     if (localVideoRef.current) localVideoRef.current.srcObject = null;
+    if (recordingIntervalRef.current) clearInterval(recordingIntervalRef.current);
   };
   
+  // Setup camera and microphone
   const setupMedia = async (facingMode: 'user' | 'environment') => {
     stopAllStreams();
     try {
@@ -63,46 +68,49 @@ export default function VideoCallPage() {
       if (localVideoRef.current) {
         localVideoRef.current.srcObject = stream;
       }
-
       setHasPermissions(true);
       setCallStatus('Connected');
 
-      // Setup MediaRecorder
-      mediaRecorderRef.current = new MediaRecorder(stream);
-      mediaRecorderRef.current.ondataavailable = (event) => {
-        if (event.data.size > 0) {
-          audioChunksRef.current.push(event.data);
-        }
-      };
-      mediaRecorderRef.current.onstop = handleRecordingStop;
-      
+      // If translation is needed, set up the MediaRecorder
+      if (needsTranslation) {
+        mediaRecorderRef.current = new MediaRecorder(stream);
+        mediaRecorderRef.current.ondataavailable = (event) => {
+          if (event.data.size > 0) {
+            audioChunksRef.current.push(event.data);
+          }
+        };
+        mediaRecorderRef.current.onstop = handleRecordingStop;
+      }
+
     } catch (error) {
       console.error('Error accessing media devices.', error);
       setHasPermissions(false);
       toast({
         variant: 'destructive',
         title: 'Permissions Denied',
-        description: 'Camera and microphone access are required for video calls.',
+        description: 'Camera and microphone access are required.',
       });
       setCallStatus('Permissions denied');
     }
   };
   
+  // Effect to set up media on initial render and when camera facing mode changes
   useEffect(() => {
     setupMedia(cameraFacingMode);
-    return () => {
-      stopAllStreams();
-      if (recordingIntervalRef.current) clearInterval(recordingIntervalRef.current);
-    };
+    return () => stopAllStreams();
   }, [cameraFacingMode]);
 
 
+  // Starts the recording interval if translation is needed and the call is not muted
   const startRecordingInterval = () => {
     if (recordingIntervalRef.current) clearInterval(recordingIntervalRef.current);
     recordingIntervalRef.current = setInterval(() => {
+      // Start a new recording chunk if the recorder is inactive
       if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'inactive' && !isMuted) {
         audioChunksRef.current = [];
-        mediaRecorderRef.current.start(1000); // collect data in 1s chunks
+        mediaRecorderRef.current.start();
+        
+        // Stop the recording after the interval to process the chunk
         setTimeout(() => {
           if(mediaRecorderRef.current?.state === 'recording'){
             mediaRecorderRef.current.stop();
@@ -112,15 +120,16 @@ export default function VideoCallPage() {
     }, RECORDING_INTERVAL);
   };
   
+  // Effect to manage the recording interval based on permissions and mute state
   useEffect(() => {
-    if(hasPermissions && !isMuted) {
+    if(hasPermissions && !isMuted && needsTranslation) {
         startRecordingInterval();
     } else {
         if(recordingIntervalRef.current) clearInterval(recordingIntervalRef.current);
     }
-  }, [hasPermissions, isMuted]);
+  }, [hasPermissions, isMuted, needsTranslation]);
 
-
+  // Processes the recorded audio chunk when recording stops
   const handleRecordingStop = async () => {
     const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
     if(audioBlob.size === 0) return;
@@ -140,7 +149,7 @@ export default function VideoCallPage() {
           });
           setLocalTranscript(result.transcript);
           // In a real app, this URI would be sent to the other peer via a signaling server.
-          // For this simulation, we'll "receive" it ourselves to demonstrate the TTS part.
+          // For this simulation, we'll "receive" it and play it to demonstrate the TTS part.
           setTranslatedAudioUri(result.translatedAudioUri);
         }
       } catch (error) {
@@ -183,7 +192,7 @@ export default function VideoCallPage() {
     setCameraFacingMode(prev => prev === 'user' ? 'environment' : 'user');
   }
 
-  if (!contact) {
+  if (!contact || !currentUser) {
     return <div className="flex h-screen items-center justify-center">Contact not found</div>;
   }
 
@@ -191,6 +200,7 @@ export default function VideoCallPage() {
     <div className="fixed inset-0 flex flex-col bg-gray-900 text-white">
       {/* Remote Video */}
       <div className="relative flex-1 flex items-center justify-center bg-black">
+        {/* In a real WebRTC app, this video tag would be connected to the remote peer's stream */}
         <video ref={remoteVideoRef} className="h-full w-full object-cover" playsInline autoPlay />
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-4">
             <Avatar className="h-40 w-40 border-4 border-gray-700">
@@ -200,28 +210,28 @@ export default function VideoCallPage() {
             <h1 className="text-4xl font-bold">{contact.name}</h1>
             <p className="text-lg text-gray-400">{callStatus}</p>
         </div>
-        {/* Local Subtitles */}
-         {localTranscript && (
+        {/* Local Subtitles for the speaking user */}
+         {needsTranslation && localTranscript && (
              <div className="absolute bottom-28 left-4 right-4 text-center">
                 <span className="bg-black/50 px-3 py-1.5 rounded-lg text-lg">
-                    {localTranscript}
+                    {isProcessing ? '...' : localTranscript}
                 </span>
              </div>
          )}
-         {/* Translated Audio Player (Simulation) */}
-         {translatedAudioUri && (
+         {/* Translated Audio Player (Simulation of receiving translated audio) */}
+         {needsTranslation && translatedAudioUri && (
             <div className="absolute bottom-40 right-4">
-                <VoiceMessagePlayer audioUrl={translatedAudioUri} />
+                <VoiceMessagePlayer audioUrl={translatedAudioUri} autoPlay={true} />
             </div>
          )}
       </div>
 
-      {/* Local Video */}
+      {/* Local Video Preview */}
       <video
         ref={localVideoRef}
         className={cn(
-            "absolute right-4 top-4 h-48 w-36 rounded-lg object-cover border-2 border-gray-600 shadow-lg",
-            isCameraOff && 'hidden'
+            "absolute right-4 top-4 h-48 w-36 rounded-lg object-cover border-2 border-gray-600 shadow-lg transition-opacity",
+            isCameraOff && 'opacity-0'
         )}
         autoPlay
         playsInline
@@ -244,7 +254,7 @@ export default function VideoCallPage() {
         <Button
           variant="secondary"
           size="icon"
-          className="h-14 w-14 rounded-full bg-white/10 hover:bg-white/20"
+          className={cn("h-14 w-14 rounded-full bg-white/10 hover:bg-white/20", isMuted && "bg-primary")}
           onClick={toggleMute}
         >
           {isMuted ? <MicOff /> : <Mic />}
@@ -252,10 +262,19 @@ export default function VideoCallPage() {
         <Button
           variant="secondary"
           size="icon"
-          className="h-14 w-14 rounded-full bg-white/10 hover:bg-white/20"
+          className={cn("h-14 w-14 rounded-full bg-white/10 hover:bg-white/20", isCameraOff && "bg-primary")}
           onClick={toggleCamera}
         >
-          {isCameraOff ? <VideoOff /> : <SwitchCamera />}
+          {isCameraOff ? <VideoOff /> : <Video />}
+        </Button>
+        <Button
+          variant="secondary"
+          size="icon"
+          className="h-14 w-14 rounded-full bg-white/10 hover:bg-white/20"
+          onClick={handleSwitchCamera}
+          disabled={isCameraOff}
+        >
+          <SwitchCamera />
         </Button>
         <Button
           variant="destructive"

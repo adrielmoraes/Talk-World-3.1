@@ -9,9 +9,10 @@ import { useAudioPlayer } from '@/hooks/use-audio-player';
 interface VoiceMessagePlayerProps {
   audioUrl: string;
   userAvatar?: string;
+  autoPlay?: boolean;
 }
 
-const VoiceMessagePlayer: React.FC<VoiceMessagePlayerProps> = ({ audioUrl, userAvatar }) => {
+const VoiceMessagePlayer: React.FC<VoiceMessagePlayerProps> = ({ audioUrl, userAvatar, autoPlay = false }) => {
   const audioRef = useRef<HTMLAudioElement>(null);
   const progressBarRef = useRef<HTMLDivElement>(null);
 
@@ -24,6 +25,16 @@ const VoiceMessagePlayer: React.FC<VoiceMessagePlayerProps> = ({ audioUrl, userA
     handleLoadedData,
     handleSeek,
   } = useAudioPlayer(audioRef);
+
+  useEffect(() => {
+    if (autoPlay && audioRef.current) {
+        // Adding a small delay can help with autoplay issues
+        setTimeout(() => {
+            audioRef.current?.play().catch(e => console.log("Autoplay was prevented.", e));
+        }, 100);
+    }
+  }, [audioUrl, autoPlay]);
+
 
   const formatTime = (time: number) => {
     if (isNaN(time)) return '0:00';
