@@ -1,7 +1,7 @@
 
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import type { Chat, Message } from '@/lib/data'
 import { users } from '@/lib/data'
 import { cn } from '@/lib/utils'
@@ -15,7 +15,7 @@ import { useToast } from '@/hooks/use-toast'
 import { ScrollArea } from './ui/scroll-area'
 import { Separator } from './ui/separator'
 import { db } from '@/lib/firebase'
-import { collection, addDoc, query, orderBy, onSnapshot, Timestamp, doc, deleteDoc, serverTimestamp, updateDoc, where, getDocs, writeBatch } from 'firebase/firestore'
+import { collection, addDoc, query, orderBy, onSnapshot, Timestamp, doc, deleteDoc, serverTimestamp, updateDoc, where, getDocs, writeBatch, setDoc } from 'firebase/firestore'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './ui/tooltip'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu'
 import { useAuth } from '@/hooks/use-auth'
@@ -25,6 +25,8 @@ import VoiceMessagePlayer from './voice-message-player'
 interface ChatPanelProps {
   chat: Chat
 }
+
+type TypingStatus = 'typing' | 'recording' | 'idle';
 
 function formatDate(date: Date) {
   const today = new Date();
@@ -68,6 +70,8 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
   const [recordingTime, setRecordingTime] = useState(0);
   const recordingIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const { user, userId } = useAuth();
+  const [otherUserStatus, setOtherUserStatus] = useState<string>('Online');
+  const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   
   const currentUserId = userId;
   const currentUser = users.find(u => u.id === userId) || { id: user?.uid || '', name: 'You', avatar: '', language: 'en', languageFullName: 'English' };
@@ -75,9 +79,9 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
 
   useEffect(() => {
     setIsMounted(true);
-    const q = query(collection(db, `chats/${chat.id}/messages`), orderBy('timestamp', 'asc'));
-
-    const unsubscribe = onSnapshot(q, (querySnapshot) => {
+    // Listener for messages
+    const qMessages = query(collection(db, `chats/${chat.id}/messages`), orderBy('timestamp', 'asc'));
+    const unsubscribeMessages = onSnapshot(qMessages, (querySnapshot) => {
       const newMessages: Message[] = [];
       querySnapshot.forEach((doc) => {
         const data = doc.data();
@@ -96,15 +100,39 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
       setMessages(newMessages.filter(m => m.timestamp)); // Filter out messages without a timestamp
     });
 
-    return () => unsubscribe();
-  }, [chat.id]);
+    // Listener for typing status
+    const chatDocRef = doc(db, 'chats', chat.id);
+    const unsubscribeStatus = onSnapshot(chatDocRef, (doc) => {
+        const data = doc.data();
+        const typingStatus = data?.typingStatus;
+        if (typingStatus && otherUser?.id) {
+            const status = typingStatus[otherUser.id];
+            switch (status) {
+                case 'typing':
+                    setOtherUserStatus('typing...');
+                    break;
+                case 'recording':
+                    setOtherUserStatus('recording audio...');
+                    break;
+                default:
+                    setOtherUserStatus('Online');
+            }
+        }
+    });
+
+    return () => {
+        unsubscribeMessages();
+        unsubscribeStatus();
+    };
+  }, [chat.id, otherUser?.id]);
   
   useEffect(() => {
     const markMessagesAsRead = async () => {
       if (!currentUserId || !chat.id) return;
 
       const messagesRef = collection(db, `chats/${chat.id}/messages`);
-      const q = query(messagesRef, where('senderId', '!=', currentUserId), where('status', '!=', 'read'));
+      // Update status for messages sent by the other user
+      const q = query(messagesRef, where('senderId', '==', otherUser.id), where('status', '!=', 'read'));
       
       const querySnapshot = await getDocs(q);
       if (querySnapshot.empty) return;
@@ -118,7 +146,7 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
     };
 
     markMessagesAsRead();
-  }, [messages, chat.id, currentUserId]);
+  }, [messages, chat.id, currentUserId, otherUser.id]);
 
   useEffect(() => {
     if (scrollAreaRef.current) {
@@ -128,6 +156,20 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
       });
     }
   }, [messages]);
+
+  const updateMyTypingStatus = async (status: TypingStatus) => {
+      if (!currentUserId || !chat.id) return;
+      const chatDocRef = doc(db, 'chats', chat.id);
+      try {
+          await setDoc(chatDocRef, { 
+              typingStatus: {
+                  [currentUserId]: status
+              }
+          }, { merge: true });
+      } catch (e) {
+          console.error("Could not update typing status", e);
+      }
+  };
 
   const handleStartRecording = async () => {
     if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
@@ -140,6 +182,7 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
         mediaRecorderRef.current.start();
         setIsRecording(true);
         setRecordingTime(0);
+        updateMyTypingStatus('recording');
         recordingIntervalRef.current = setInterval(() => {
           setRecordingTime(prev => prev + 1);
         }, 1000);
@@ -150,12 +193,16 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
     }
   };
 
-  const handleStopRecording = () => {
+  const handleStopRecording = (cancelled = false) => {
     if (mediaRecorderRef.current) {
       mediaRecorderRef.current.stop();
       if(recordingIntervalRef.current) clearInterval(recordingIntervalRef.current);
       mediaRecorderRef.current.stream.getTracks().forEach(track => track.stop());
       setIsRecording(false);
+      updateMyTypingStatus('idle');
+      if (cancelled) {
+        setAudioChunks([]);
+      }
     }
   };
   
@@ -215,6 +262,9 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
     if (!input.trim() || !currentUserId) return;
     setIsSending(true);
 
+    if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+    updateMyTypingStatus('idle');
+
     const originalText = input;
     setInput('');
     
@@ -267,6 +317,17 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
     }
   };
   
+  const handleInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+      setInput(e.target.value);
+      
+      if(typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+      updateMyTypingStatus('typing');
+
+      typingTimeoutRef.current = setTimeout(() => {
+          updateMyTypingStatus('idle');
+      }, 2000); // 2 seconds of inactivity
+  }
+
   const getMessageText = (message: Message) => {
     if (message.isVoiceMessage) {
         return message.text;
@@ -350,7 +411,9 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
         </Avatar>
         <div className="ml-4">
           <p className="font-semibold">{otherUser.name}</p>
-          <p className="text-sm text-muted-foreground">Online</p>
+          <p className={cn("text-sm", otherUserStatus.startsWith('typing') || otherUserStatus.startsWith('recording') ? 'text-primary font-semibold' : 'text-muted-foreground')}>
+            {otherUserStatus}
+          </p>
         </div>
         <div className="ml-auto flex items-center gap-4">
             <MoreHorizontal className="w-6 h-6 text-muted-foreground" />
@@ -459,7 +522,7 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
         <div className="flex items-end gap-2">
             {isRecording ? (
                 <div className="flex items-center justify-between w-full bg-white rounded-full p-2 shadow-sm">
-                    <Button variant="ghost" size="icon" onClick={handleStopRecording} className="text-destructive">
+                    <Button variant="ghost" size="icon" onClick={() => handleStopRecording(true)} className="text-destructive">
                         <Trash className="h-5 w-5" />
                     </Button>
                     <div className="flex items-center gap-2 text-destructive font-mono">
@@ -469,7 +532,7 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
                         </span>
                         <span>{new Date(recordingTime * 1000).toISOString().substr(14, 5)}</span>
                     </div>
-                    <Button size="icon" onClick={handleStopRecording} disabled={isSending} className="bg-primary rounded-full w-12 h-12">
+                    <Button size="icon" onClick={() => handleStopRecording(false)} disabled={isSending} className="bg-primary rounded-full w-12 h-12">
                         {isSending ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}
                     </Button>
                 </div>
@@ -479,7 +542,7 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
                         <Textarea
                             placeholder="Message"
                             value={input}
-                            onChange={(e) => setInput(e.target.value)}
+                            onChange={handleInputChange}
                             onKeyDown={(e) => {
                                 if (e.key === 'Enter' && !e.shiftKey) {
                                     e.preventDefault();
@@ -522,3 +585,5 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
     </div>
   )
 }
+
+    
