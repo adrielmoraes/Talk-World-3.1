@@ -83,7 +83,7 @@ export default function WorldMarketingPage() {
         <div>
           <h2 className="text-xl font-bold mb-2">Status</h2>
           <div className="flex space-x-3 overflow-x-auto pb-4">
-             <Link href="/status/create">
+             <Link href="/status/create?mode=photo">
                 <div className="flex-shrink-0 w-32 text-center">
                     <div className="relative w-32 h-52 rounded-lg overflow-hidden bg-muted flex items-center justify-center">
                         {myStatus ? (
@@ -144,12 +144,12 @@ export default function WorldMarketingPage() {
        {/* Floating Action Buttons */}
        <div className="absolute bottom-6 right-6 flex flex-col items-center gap-3">
              <Button asChild variant="secondary" size="icon" className="rounded-2xl shadow-lg w-12 h-12">
-                <Link href="/status/create">
+                <Link href="/status/create?mode=text">
                     <Pencil className="w-6 h-6" />
                 </Link>
             </Button>
             <Button asChild size="icon" className="rounded-2xl w-14 h-14 shadow-lg bg-[#25D366] hover:bg-[#1EBE57]">
-                <Link href="/status/create">
+                <Link href="/status/create?mode=camera">
                     <Camera className="w-6 h-6 text-white" />
                 </Link>
             </Button>
@@ -157,3 +157,5 @@ export default function WorldMarketingPage() {
     </div>
   );
 }
+
+    

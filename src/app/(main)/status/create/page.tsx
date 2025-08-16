@@ -2,8 +2,8 @@
 'use client';
 
 import { useState, useRef, ChangeEvent, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
-import { X, Type, Send, Settings2, UploadCloud, Palette, CaseSensitive, Trash2, Edit } from 'lucide-react';
+import { useSearchParams, useRouter } from 'next/navigation';
+import { X, Type, Send, UploadCloud, Palette, CaseSensitive, Trash2, Edit, Camera, ZoomIn, ZoomOut, AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import Image from 'next/image';
@@ -15,6 +15,7 @@ import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import { ref, uploadString, getDownloadURL } from 'firebase/storage';
 import { toPng } from 'html-to-image';
 import { Textarea } from '@/components/ui/textarea';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 
 // Predefined background colors for text statuses
@@ -46,12 +47,17 @@ interface TextElement {
     textColor: string;
     backgroundColor: string;
     isEditing: boolean;
+    scale: number;
 }
 
-export default function CreateStatusPage() {
+function CreateStatusPageContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { toast } = useToast();
   const { userId } = useAuth();
+  
+  const initialMode = searchParams.get('mode') || 'photo'; // photo, text, camera
+  const [mode, setMode] = useState(initialMode);
   
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [textElements, setTextElements] = useState<TextElement[]>([]);
@@ -61,12 +67,43 @@ export default function CreateStatusPage() {
   const [isLoading, setIsLoading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const statusPreviewRef = useRef<HTMLDivElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
 
   const [draggingState, setDraggingState] = useState<{ id: number; offsetX: number; offsetY: number } | null>(null);
   const [isTrashVisible, setIsTrashVisible] = useState(false);
   const [isOverTrash, setIsOverTrash] = useState(false);
 
-  const statusMode = imagePreview ? 'photo' : 'text';
+  useEffect(() => {
+    if (mode === 'camera') {
+      const getCameraPermission = async () => {
+        try {
+          if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            throw new Error('Camera API not available in this browser.');
+          }
+          const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+          setHasCameraPermission(true);
+
+          if (videoRef.current) {
+            videoRef.current.srcObject = stream;
+          }
+        } catch (error) {
+          console.error('Error accessing camera:', error);
+          setHasCameraPermission(false);
+          toast({
+            variant: 'destructive',
+            title: 'Camera Access Denied',
+            description: 'Please enable camera permissions in your browser settings to use this feature.',
+          });
+        }
+      };
+
+      getCameraPermission();
+    }
+  }, [mode, toast]);
+
 
   const handleImageChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -82,13 +119,33 @@ export default function CreateStatusPage() {
       const reader = new FileReader();
       reader.onloadend = () => {
         setImagePreview(reader.result as string);
+        setMode('photo');
       };
       reader.readAsDataURL(file);
     }
   };
+
+  const handleCapture = () => {
+    if (videoRef.current && canvasRef.current) {
+      const video = videoRef.current;
+      const canvas = canvasRef.current;
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      const context = canvas.getContext('2d');
+      if (context) {
+        context.drawImage(video, 0, 0, video.videoWidth, video.videoHeight);
+        const dataUrl = canvas.toDataURL('image/png');
+        setImagePreview(dataUrl);
+        setMode('photo'); // Switch to editor mode
+        // Stop camera stream
+        const stream = video.srcObject as MediaStream;
+        stream.getTracks().forEach(track => track.stop());
+      }
+    }
+  };
   
   const handleSubmit = async () => {
-    const hasContent = statusMode === 'photo' || textElements.some(t => t.text.trim());
+    const hasContent = imagePreview || textElements.some(t => t.text.trim());
     if (!hasContent) {
       toast({ variant: 'destructive', title: 'Empty Status', description: 'Please add an image or write something.' });
       return;
@@ -129,7 +186,7 @@ export default function CreateStatusPage() {
         imageUrl: downloadURL,
         caption: textElements.map(t => t.text).join(' '), 
         timestamp: serverTimestamp(),
-        type: statusMode, 
+        type: imagePreview ? 'photo' : 'text',
       });
 
       toast({ title: 'Success!', description: 'Your status has been posted.' });
@@ -157,10 +214,11 @@ export default function CreateStatusPage() {
             text: '',
             position: { x: 50, y: 50 },
             fontIndex: 0,
-            bgStyle: 0,
+            bgStyle: 0, // 0: transparent, 1: solid bg
             textColor: '#FFFFFF',
             backgroundColor: '#000000',
-            isEditing: true
+            isEditing: true,
+            scale: 1,
         };
         setTextElements(prev => [...prev, newText]);
         setActiveTextId(newId);
@@ -179,7 +237,6 @@ export default function CreateStatusPage() {
   };
 
   const handleDragStart = (e: React.MouseEvent | React.TouchEvent, id: number) => {
-      // Don't start dragging if we are editing text
       const editingElement = textElements.find(el => el.id === id);
       if (editingElement?.isEditing) return;
 
@@ -194,7 +251,6 @@ export default function CreateStatusPage() {
       setDraggingState({ id, offsetX, offsetY });
       setIsTrashVisible(true);
       
-      // Deselect any active text
       setActiveTextId(null);
       setTextElements(prev => prev.map(t => ({...t, isEditing: false})));
   };
@@ -231,17 +287,20 @@ export default function CreateStatusPage() {
   };
 
   useEffect(() => {
+    const moveHandler = (e: any) => handleDragMove(e);
+    const endHandler = () => handleDragEnd();
+
     if (draggingState) {
-        window.addEventListener('mousemove', handleDragMove);
-        window.addEventListener('mouseup', handleDragEnd);
-        window.addEventListener('touchmove', handleDragMove);
-        window.addEventListener('touchend', handleDragEnd);
+        window.addEventListener('mousemove', moveHandler);
+        window.addEventListener('mouseup', endHandler);
+        window.addEventListener('touchmove', moveHandler);
+        window.addEventListener('touchend', endHandler);
     }
     return () => {
-        window.removeEventListener('mousemove', handleDragMove);
-        window.removeEventListener('mouseup', handleDragEnd);
-        window.removeEventListener('touchmove', handleDragMove);
-        window.removeEventListener('touchend', handleDragEnd);
+        window.removeEventListener('mousemove', moveHandler);
+        window.removeEventListener('mouseup', endHandler);
+        window.removeEventListener('touchmove', moveHandler);
+        window.removeEventListener('touchend', endHandler);
     }
   }, [draggingState, isOverTrash]);
 
@@ -252,6 +311,15 @@ export default function CreateStatusPage() {
         const nextFontIndex = (currentElement.fontIndex + 1) % fonts.length;
         updateTextElement(activeTextId, { fontIndex: nextFontIndex });
       }
+    }
+  };
+  
+  const changeTextScale = (amount: number) => {
+    if (activeTextId) {
+        const currentElement = textElements.find(t => t.id === activeTextId);
+        if (currentElement) {
+            updateTextElement(activeTextId, { scale: Math.max(0.5, currentElement.scale + amount) });
+        }
     }
   };
 
@@ -271,21 +339,54 @@ export default function CreateStatusPage() {
     }
   }
   
-  const setBgColor = (color: string) => {
-    if (activeTextId) {
-        updateTextElement(activeTextId, { backgroundColor: color });
-    }
-  }
+  const hasContent = imagePreview || textElements.some(t => t.text.trim());
 
-  const hasContent = statusMode === 'photo' || textElements.some(t => t.text.trim());
+  const renderContent = () => {
+    if (mode === 'camera') {
+        return (
+            <div className="w-full h-full bg-black flex items-center justify-center">
+                 <video ref={videoRef} className="w-full h-full object-cover" autoPlay muted playsInline />
+                 <canvas ref={canvasRef} className="hidden" />
+                 {hasCameraPermission === false && (
+                    <Alert variant="destructive" className="m-4">
+                        <AlertTriangle className="h-4 w-4" />
+                        <AlertTitle>Camera Access Required</AlertTitle>
+                        <AlertDescription>
+                            Please allow camera access in your browser to use this feature. You may need to refresh the page.
+                        </AlertDescription>
+                    </Alert>
+                 )}
+            </div>
+        )
+    }
+
+    if (imagePreview) { // Photo mode with an image
+      return (
+        <Image
+          src={imagePreview}
+          alt="Status preview"
+          fill
+          className="object-contain"
+        />
+      );
+    }
+
+    if (mode === 'photo' && !imagePreview) { // Photo mode, no image yet
+        return (
+             <div className="flex flex-col items-center justify-center text-center p-8 cursor-pointer h-full" onClick={() => fileInputRef.current?.click()}>
+                <UploadCloud className="w-16 h-16 mb-4 text-neutral-400" />
+                <h2 className="text-xl font-semibold">Tap to add a photo</h2>
+                <p className="text-neutral-500">Select a photo from your gallery</p>
+            </div>
+        )
+    }
+
+    // Text mode (no image)
+    return null;
+  };
 
   return (
-    <div className="fixed inset-0 bg-black text-white flex flex-col h-full w-full"
-      onMouseMove={handleDragMove}
-      onTouchMove={handleDragMove}
-      onMouseUp={handleDragEnd}
-      onTouchEnd={handleDragEnd}
-    >
+    <div className="fixed inset-0 bg-black text-white flex flex-col h-full w-full">
       {/* Header */}
       <header className="absolute top-0 left-0 right-0 z-20 p-4 flex flex-col gap-2 bg-gradient-to-b from-black/50 to-transparent">
         <div className="flex justify-between items-center">
@@ -295,6 +396,12 @@ export default function CreateStatusPage() {
             <div className="flex items-center gap-2">
             {activeTextId && (
                 <>
+                    <Button variant="ghost" size="icon" className="rounded-full bg-black/30" onClick={() => changeTextScale(0.1)}>
+                        <ZoomIn />
+                    </Button>
+                    <Button variant="ghost" size="icon" className="rounded-full bg-black/30" onClick={() => changeTextScale(-0.1)}>
+                        <ZoomOut />
+                    </Button>
                     <Button variant="ghost" size="icon" className="rounded-full bg-black/30" onClick={cycleFont}>
                         <Type />
                     </Button>
@@ -303,7 +410,7 @@ export default function CreateStatusPage() {
                     </Button>
                 </>
             )}
-             {statusMode === 'text' && (
+             {!imagePreview && (
                 <Button variant="ghost" size="icon" className="rounded-full bg-black/30" onClick={() => setBgColorIndex(prev => (prev + 1) % backgroundColors.length)}>
                     <Palette />
                 </Button>
@@ -330,37 +437,19 @@ export default function CreateStatusPage() {
       {/* Main Content */}
       <main className="flex-1 flex items-center justify-center relative">
         <div 
-          id="status-preview-container"
           ref={statusPreviewRef}
           className={cn(
             "relative w-full h-full flex items-center justify-center",
-            statusMode === 'text' && backgroundColors[bgColorIndex]
+            !imagePreview && backgroundColors[bgColorIndex]
           )}
           onClick={(e) => {
-              if (e.target === e.currentTarget && !imagePreview) {
-                  fileInputRef.current?.click();
-              }
               if (e.target === e.currentTarget) {
                 setActiveTextId(null);
                 setTextElements(prev => prev.map(t => ({...t, isEditing: false})));
               }
           }}
         >
-          {statusMode === 'photo' && imagePreview && (
-            <Image
-              src={imagePreview}
-              alt="Status preview"
-              layout="fill"
-              className="object-contain"
-            />
-          )}
-          {statusMode === 'photo' && !imagePreview && (
-            <div className="flex flex-col items-center justify-center text-center p-8 cursor-pointer" onClick={() => fileInputRef.current?.click()}>
-                <UploadCloud className="w-16 h-16 mb-4 text-neutral-400" />
-                <h2 className="text-xl font-semibold">Tap to add a photo</h2>
-                <p className="text-neutral-500">Select a photo from your gallery</p>
-            </div>
-          )}
+          {renderContent()}
           
           {/* Render Text Elements */}
           {textElements.map((el) => (
@@ -370,7 +459,7 @@ export default function CreateStatusPage() {
                   position: 'absolute',
                   left: `${el.position.x}%`,
                   top: `${el.position.y}%`,
-                  transform: 'translate(-50%, -50%)',
+                  transform: `translate(-50%, -50%) scale(${el.scale})`,
                   cursor: draggingState ? 'grabbing' : 'grab',
                   width: 'auto',
                 }}
@@ -424,7 +513,6 @@ export default function CreateStatusPage() {
         />
       </main>
       
-      {/* Trash Icon */}
       {isTrashVisible && (
         <div id="trash-icon" className={cn(
             "absolute bottom-24 left-1/2 -translate-x-1/2 z-30 p-4 rounded-full transition-all",
@@ -436,11 +524,18 @@ export default function CreateStatusPage() {
 
       {/* Footer */}
       <footer className="absolute bottom-0 left-0 right-0 z-20 p-4 bg-gradient-to-t from-black/50 to-transparent">
-        {hasContent && (
+        {mode === 'camera' && hasCameraPermission ? (
+            <div className="flex justify-center">
+                 <Button
+                    size="icon"
+                    className="w-20 h-20 rounded-full border-4 border-white bg-black/30"
+                    onClick={handleCapture}
+                />
+            </div>
+        ) : hasContent ? (
           <div className="flex items-end justify-between">
-              <Button variant="ghost" size="sm" className="text-xs h-auto px-3 py-1 rounded-full bg-black/50 backdrop-blur-sm">
-                  <Settings2 className="w-3 h-3 mr-1" />
-                  Status (Contacts)
+              <Button variant="ghost" size="icon" className="rounded-full bg-black/30" onClick={() => fileInputRef.current?.click()}>
+                  <UploadCloud />
               </Button>
               <Button
                 size="icon"
@@ -451,10 +546,19 @@ export default function CreateStatusPage() {
                 {isLoading ? <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-white"></div> : <Send className="text-white" />}
               </Button>
           </div>
-        )}
+        ) : null}
       </footer>
     </div>
   );
+}
+
+export default function CreateStatusPage() {
+    return (
+        // Suspense boundary is required for useSearchParams
+        <React.Suspense fallback={<div>Loading...</div>}>
+            <CreateStatusPageContent />
+        </React.Suspense>
+    )
 }
 
     
