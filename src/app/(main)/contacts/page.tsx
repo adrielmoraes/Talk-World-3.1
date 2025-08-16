@@ -5,13 +5,13 @@ import { users } from '@/lib/data';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { MessageSquare, Phone, Video } from 'lucide-react';
+import { MessageSquare, Phone, PhoneCall, Video } from 'lucide-react';
 import Link from 'next/link';
 import { Separator } from '@/components/ui/separator';
 
 export default function ContactsPage() {
   return (
-    <div className="p-4 sm:p-6">
+    <div className="p-4 sm:p-6 relative h-[calc(100vh-var(--header-height)-var(--nav-height))]">
       <Card>
         <CardHeader>
           <CardTitle>My Contacts</CardTitle>
@@ -55,6 +55,11 @@ export default function ContactsPage() {
           </div>
         </CardContent>
       </Card>
+        <Button asChild className="absolute bottom-6 right-6 h-14 w-14 rounded-2xl shadow-lg bg-primary hover:bg-primary/90">
+            <Link href="/contacts">
+                <PhoneCall className="w-6 h-6 text-white" />
+            </Link>
+        </Button>
     </div>
   );
 }
