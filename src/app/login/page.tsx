@@ -104,6 +104,7 @@ export default function LoginPage() {
     try {
       const confirmationResult = await signInWithPhoneNumber(auth, phoneNumberE164, appVerifier)
       window.confirmationResult = confirmationResult
+      localStorage.setItem('phoneNumberForVerification', phoneNumberE164); // Store for resend
       router.push('/verify')
       toast({
         title: 'Verification code sent!',
@@ -120,7 +121,7 @@ export default function LoginPage() {
       // @ts-ignore
       if (window.grecaptcha && window.recaptchaVerifier) {
         // @ts-ignore
-        window.recaptchaVerifier.render().then(widgetId => grecaptcha.reset(widgetId));
+        window.grecaptcha.reset(window.recaptchaVerifier.widgetId);
       }
     } finally {
       setIsLoading(false)

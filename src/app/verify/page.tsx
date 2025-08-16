@@ -14,6 +14,8 @@ import { Input } from '@/components/ui/input'
 import { Loader2, ArrowLeft } from 'lucide-react'
 import { useAuth } from '@/hooks/use-auth'
 import Link from 'next/link'
+import { RecaptchaVerifier, signInWithPhoneNumber, Auth } from 'firebase/auth'
+import { auth } from '@/lib/firebase'
 
 const verifyFormSchema = z.object({
   otp: z.string().length(6, { message: 'Your code must be 6 digits.' }),
@@ -37,12 +39,13 @@ export default function VerifyPage() {
   }, []);
 
   useEffect(() => {
+    let timer: NodeJS.Timeout;
     if (resendCooldown > 0) {
-      const timer = setTimeout(() => setResendCooldown(resendCooldown - 1), 1000);
-      return () => clearTimeout(timer);
+      timer = setTimeout(() => setResendCooldown(resendCooldown - 1), 1000);
     } else {
       setCanResend(true);
     }
+    return () => clearTimeout(timer);
   }, [resendCooldown]);
 
   const form = useForm<VerifyFormValues>({
@@ -91,27 +94,44 @@ export default function VerifyPage() {
   };
 
   const resendCode = async () => {
-    if (!canResend || !window.recaptchaVerifier) return;
+    if (!canResend) return;
+
     setCanResend(false);
-    setResendCooldown(60);
+    setIsLoading(true);
+
+    const phoneNumber = localStorage.getItem('phoneNumberForVerification');
+    if (!phoneNumber) {
+        toast({
+            variant: "destructive",
+            title: "Error",
+            description: "Could not find phone number. Please go back and try again.",
+        });
+        setIsLoading(false);
+        return;
+    }
+
     toast({
         title: "Sending new code...",
         description: "A new verification code is on its way."
     });
+
     try {
-        toast({
-            variant: "destructive",
-            title: "Re-verification Needed",
-            description: "Please go back and re-enter your phone number to get a new code.",
+        const appVerifier = new RecaptchaVerifier(auth, 'recaptcha-container-resend', {
+             size: 'invisible'
         });
-    } catch (error) {
+        const confirmationResult = await signInWithPhoneNumber(auth, phoneNumber, appVerifier);
+        window.confirmationResult = confirmationResult;
+        setResendCooldown(60);
+    } catch (error: any) {
         console.error("Error resending OTP", error);
         toast({
             variant: "destructive",
             title: "Error",
             description: "Failed to send a new code. Please try again later."
         });
-        setCanResend(true);
+        setCanResend(true); // Allow user to try again
+    } finally {
+        setIsLoading(false);
     }
   }
 
@@ -152,6 +172,7 @@ export default function VerifyPage() {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-muted/40 p-4">
+      <div id="recaptcha-container-resend"></div>
       <Card className="w-full max-w-md shadow-lg rounded-2xl relative">
         <Button asChild variant="ghost" size="icon" className="absolute top-4 left-4">
             <Link href="/login">
