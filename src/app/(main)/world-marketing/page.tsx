@@ -74,11 +74,16 @@ export default function WorldMarketingPage() {
       group.updates.sort((a,b) => (a.timestamp as Date).getTime() - (b.timestamp as Date).getTime());
     });
     
-    const myStatus = userId ? grouped[userId] : null;
-    const otherStatuses = Object.values(grouped).filter(g => g.user.id !== userId);
+    // Find the logged-in user's status group
+    const myStatusGroup = Object.values(grouped).find(g => g.user.id === userId);
     
+    // Filter out the logged-in user's status to re-insert it at the beginning
+    const otherStatuses = Object.values(grouped).filter(g => g.user.id !== userId);
+
     const finalGroups = [];
-    if(myStatus) finalGroups.push(myStatus);
+    if(myStatusGroup) {
+      finalGroups.push(myStatusGroup);
+    }
     finalGroups.push(...otherStatuses);
     
     setStatusGroups(finalGroups);
@@ -91,63 +96,62 @@ export default function WorldMarketingPage() {
     setIsViewerOpen(true);
   }
 
-  const myStatus = userId ? statusGroups.find(g => g.user.id === userId) : null;
+  const myStatusGroup = statusGroups.find(g => g.user.id === userId);
 
   return (
-    <div className="relative min-h-[calc(100vh-3.5rem)] bg-background">
+    <div className="relative min-h-[calc(100vh-var(--header-height))] bg-background">
       <div className="p-4 space-y-6">
         <div>
           <h2 className="text-xl font-bold mb-2">Status</h2>
-          <div className="flex space-x-3 overflow-x-auto pb-4">
-             {myStatus ? (
-                 <div
-                    onClick={() => openStatusViewer(0)}
-                    className="flex-shrink-0 w-32 text-center cursor-pointer"
-                  >
-                    <div className="relative w-32 h-52 rounded-lg overflow-hidden bg-muted flex items-center justify-center">
+          <div className="flex items-start space-x-3 overflow-x-auto pb-4">
+             <div className="flex-shrink-0 w-32 text-center cursor-pointer">
+                {myStatusGroup ? (
+                     <div
+                        onClick={() => openStatusViewer(0)}
+                        className="relative w-32 h-52 rounded-lg overflow-hidden bg-muted flex items-center justify-center group"
+                      >
                          <Image
-                            src={myStatus.updates[0].image}
+                            src={myStatusGroup.updates[myStatusGroup.updates.length-1].image}
                             alt="My Status"
                             fill
-                            className="object-cover"
+                            className="object-cover group-hover:scale-105 transition-transform"
                         />
                         <div className="absolute bottom-2 right-2 bg-primary text-primary-foreground rounded-full p-1.5 border-2 border-background">
                             <Camera className="w-4 h-4" />
                         </div>
                     </div>
-                     <p className="mt-1 text-sm font-medium">My status</p>
-                </div>
-             ) : (
-                <Link href="/status/create?mode=photo">
-                    <div className="flex-shrink-0 w-32 text-center">
-                        <div className="relative w-32 h-52 rounded-lg overflow-hidden bg-muted flex items-center justify-center">
-                            <div className="absolute bottom-2 right-2 bg-primary text-primary-foreground rounded-full p-1.5 border-2 border-background">
+                ) : (
+                    <Link href="/status/create?mode=photo">
+                        <div className="relative w-32 h-52 rounded-lg overflow-hidden bg-muted flex items-center justify-center group">
+                             <div className="absolute inset-0 bg-black/10 group-hover:bg-black/20 transition-colors"></div>
+                             <div className="absolute bottom-2 right-2 bg-primary text-primary-foreground rounded-full p-1.5 border-2 border-background">
                                 <Camera className="w-4 h-4" />
                             </div>
                         </div>
-                        <p className="mt-1 text-sm font-medium">My status</p>
-                    </div>
-                </Link>
-             )}
+                    </Link>
+                )}
+                 <p className="mt-1 text-sm font-medium">My status</p>
+            </div>
 
 
             {statusGroups.filter(g => g.user.id !== userId).map((group, index) => {
                  const { user, updates } = group;
                  const latestUpdate = updates[updates.length - 1]; // get latest for thumbnail
                  const ringColor = latestUpdate.isSponsored ? 'ring-yellow-500' : 'ring-primary';
+                 const userIndex = myStatusGroup ? index + 1 : index;
 
                  return (
                      <div
                         key={user.id}
-                        onClick={() => openStatusViewer(myStatus ? index + 1 : index)}
+                        onClick={() => openStatusViewer(userIndex)}
                         className="flex-shrink-0 w-32 text-center cursor-pointer"
                       >
-                        <div className={`relative w-32 h-52 rounded-lg overflow-hidden ring-2 ring-offset-2 ${ringColor}`}>
+                        <div className={`relative w-32 h-52 rounded-lg overflow-hidden ring-2 ring-offset-2 ring-offset-background ${ringColor} group`}>
                              <Image
                                 src={latestUpdate.image}
                                 alt={`Status from ${user.name}`}
                                 fill
-                                className="object-cover"
+                                className="object-cover group-hover:scale-105 transition-transform"
                             />
                              <Avatar className={`absolute top-2 left-2 w-8 h-8 border-2 ${ringColor}`}>
                                  <AvatarImage src={user.avatar} />
