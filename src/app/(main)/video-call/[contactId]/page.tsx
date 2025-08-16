@@ -3,7 +3,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { users as mockUsers, type User } from '@/lib/data';
+import { type User } from '@/lib/data';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Mic, MicOff, PhoneOff, Video, VideoOff, SwitchCamera } from 'lucide-react';
@@ -21,7 +21,7 @@ export default function VideoCallPage() {
   const router = useRouter();
   const params = useParams();
   const { toast } = useToast();
-  const { userId, userData: currentUser } = useAuth();
+  const { userData: currentUser } = useAuth();
 
   const contactId = params.contactId as string;
   const [contact, setContact] = useState<User | null>(null);
@@ -40,21 +40,17 @@ export default function VideoCallPage() {
   const remoteVideoRef = useRef<HTMLVideoElement>(null); // For a real app, this would come from WebRTC
   const localStreamRef = useRef<MediaStream | null>(null);
 
-  const [needsTranslation, setNeedsTranslation] = useState(false);
+  const [needsTranslation, setNeedsTranslation] = useState<boolean | null>(null);
   
   useEffect(() => {
     const fetchContact = async () => {
+        if (!contactId) return; // Guard clause
         const userDoc = await getDoc(doc(db, 'users', contactId));
         if (userDoc.exists()) {
             setContact(userDoc.data() as User);
-        } else {
-            // Fallback to mock data if not in DB
-            setContact(mockUsers.find(u => u.id === contactId) || null);
         }
     };
-    if (contactId) {
-        fetchContact();
-    }
+    fetchContact();
   }, [contactId]);
 
   useEffect(() => {
@@ -148,12 +144,15 @@ export default function VideoCallPage() {
   };
   
   useEffect(() => {
-    setupMedia(cameraFacingMode);
+    if (needsTranslation !== null) { // Only run when needsTranslation is determined
+      setupMedia(cameraFacingMode);
+    }
+
     return () => {
       stopAllStreams();
       stopVAD();
     };
-  }, [cameraFacingMode, needsTranslation]); // Re-run if needsTranslation changes
+  }, [cameraFacingMode, needsTranslation]);
 
   const handleEndCall = () => {
     stopAllStreams();
@@ -172,7 +171,7 @@ export default function VideoCallPage() {
         if (needsTranslation) {
           if (!isCurrentlyMuted) {
             stopVAD();
-          } else {
+          } else if (localStreamRef.current) {
             startVAD(localStreamRef.current);
           }
         }

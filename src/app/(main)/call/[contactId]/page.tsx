@@ -3,7 +3,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { users as mockUsers, type User } from '@/lib/data';
+import { type User } from '@/lib/data';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Mic, MicOff, PhoneOff, Keypad, Volume2, UserPlus } from 'lucide-react';
@@ -21,7 +21,7 @@ export default function CallPage() {
     const router = useRouter();
     const params = useParams();
     const { toast } = useToast();
-    const { userId, userData: currentUser } = useAuth();
+    const { userData: currentUser } = useAuth();
     
     const contactId = params.contactId as string;
     const [contact, setContact] = useState<User | null>(null);
@@ -40,16 +40,13 @@ export default function CallPage() {
 
     useEffect(() => {
         const fetchContact = async () => {
+            if (!contactId) return; // Guard clause
             const userDoc = await getDoc(doc(db, 'users', contactId));
             if (userDoc.exists()) {
                 setContact(userDoc.data() as User);
-            } else {
-                 setContact(mockUsers.find(u => u.id === contactId) || null);
             }
         };
-        if (contactId) {
-            fetchContact();
-        }
+        fetchContact();
     }, [contactId]);
 
     useEffect(() => {
@@ -129,12 +126,15 @@ export default function CallPage() {
     };
     
     useEffect(() => {
-        setupMedia();
+        if (needsTranslation !== null) { // Only run when needsTranslation is determined
+          setupMedia();
+        }
         return () => {
             stopAllStreams();
             stop();
         };
     }, [needsTranslation]);
+
 
     const handleEndCall = () => {
         stopAllStreams();
@@ -153,7 +153,7 @@ export default function CallPage() {
             if (needsTranslation) {
                 if (!isCurrentlyMuted) {
                     stop(); // Stop VAD when muting
-                } else {
+                } else if (localStreamRef.current) {
                     start(localStreamRef.current); // Start VAD when unmuting
                 }
             }
