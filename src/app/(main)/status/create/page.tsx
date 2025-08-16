@@ -4,7 +4,7 @@
 import * as React from 'react';
 import { useState, useRef, ChangeEvent, useEffect } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { X, Type, Send, UploadCloud, Palette, CaseSensitive, Trash2, Edit, Camera, ZoomIn, ZoomOut, AlertTriangle, CameraRotate } from 'lucide-react';
+import { X, Type, Send, UploadCloud, Palette, CaseSensitive, Trash2, Edit, Camera, ZoomIn, ZoomOut, AlertTriangle, SwitchCamera } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import Image from 'next/image';
@@ -708,7 +708,7 @@ function CreateStatusPageContent() {
                         onClick={handleSwitchCamera}
                         className="absolute right-4 bottom-1/2 translate-y-1/2 rounded-full bg-black/40 hover:bg-black/60"
                       >
-                        <CameraRotate className="w-6 h-6" />
+                        <SwitchCamera className="w-6 h-6" />
                       </Button>
                 </div>
             ) : (
@@ -744,3 +744,5 @@ export default function CreateStatusPage() {
         </React.Suspense>
     )
 }
+
+    

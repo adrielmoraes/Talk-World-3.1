@@ -3,9 +3,13 @@
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import Image from 'next/image';
-import { X, ChevronLeft, ChevronRight, Play, Pause, Volume2, VolumeX } from 'lucide-react';
+import { X, ChevronLeft, ChevronRight, Play, Pause, Volume2, VolumeX, Send } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
 import type { StatusUpdate as StatusDataType, User } from '@/lib/data';
+import { Input } from './ui/input';
+import { Button } from './ui/button';
+import { useToast } from '@/hooks/use-toast';
+
 
 interface StatusUpdate extends Omit<StatusDataType, 'timestamp'> {
   timestamp: Date;
@@ -51,10 +55,12 @@ const StatusViewer: React.FC<StatusViewerProps> = ({
   
   const [isPaused, setIsPaused] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
+  const [replyText, setReplyText] = useState('');
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const photoTimerRef = useRef<NodeJS.Timeout | null>(null);
   const progressTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const { toast } = useToast();
 
   const activeGroup = statusGroups[currentGroupIndex];
   const activeStatus = activeGroup?.updates[currentStatusIndex];
@@ -69,19 +75,21 @@ const StatusViewer: React.FC<StatusViewerProps> = ({
   }, [currentGroupIndex, statusGroups.length, onClose]);
 
   const goToNextStatus = useCallback(() => {
-    if (currentStatusIndex < activeGroup.updates.length - 1) {
-      setCurrentStatusIndex(prev => prev + 1);
+    if (activeGroup.updates.length > 1 && currentStatusIndex < activeGroup.updates.length - 1) {
+        setCurrentStatusIndex(prev => prev + 1);
     } else {
       goToNextGroup();
     }
   }, [activeGroup, currentStatusIndex, goToNextGroup]);
 
+
   const goToPrevGroup = useCallback(() => {
     if (currentGroupIndex > 0) {
       setCurrentGroupIndex(currentGroupIndex - 1);
-      setCurrentStatusIndex(0);
+      const prevGroup = statusGroups[currentGroupIndex - 1];
+      setCurrentStatusIndex(prevGroup.updates.length - 1);
     }
-  }, [currentGroupIndex]);
+  }, [currentGroupIndex, statusGroups]);
   
   const goToPrevStatus = useCallback(() => {
     if (currentStatusIndex > 0) {
@@ -97,6 +105,10 @@ const StatusViewer: React.FC<StatusViewerProps> = ({
     const startTime = Date.now();
     progressTimerRef.current = setInterval(() => {
       const elapsedTime = Date.now() - startTime;
+      if (isPaused) {
+        clearInterval(progressTimerRef.current!);
+        return;
+      }
       const newProgress = (elapsedTime / duration) * 100;
       if (newProgress >= 100) {
         setProgress(100);
@@ -135,7 +147,7 @@ const StatusViewer: React.FC<StatusViewerProps> = ({
     if (!video) return;
     
     const handleTimeUpdate = () => {
-      if (video.duration) {
+      if (video.duration && !isPaused) {
         setProgress((video.currentTime / video.duration) * 100);
       }
     };
@@ -147,32 +159,36 @@ const StatusViewer: React.FC<StatusViewerProps> = ({
       video.removeEventListener('timeupdate', handleTimeUpdate);
       video.removeEventListener('ended', handleVideoEnd);
     };
-  }, [goToNextStatus]);
+  }, [goToNextStatus, isPaused]);
   
 
   const pausePlayback = () => {
     setIsPaused(true);
     if(activeStatus?.type === 'video' && videoRef.current) videoRef.current.pause();
-    if(activeStatus?.type === 'photo' && photoTimerRef.current) clearTimeout(photoTimerRef.current);
-    if(progressTimerRef.current) clearInterval(progressTimerRef.current);
   };
   
   const resumePlayback = () => {
     setIsPaused(false);
     if(activeStatus?.type === 'video' && videoRef.current) videoRef.current.play();
   };
+  
+  const handleSendReply = () => {
+    if (!replyText.trim()) return;
+    // In a real app, this would send a message to the user's chat
+    toast({
+        title: 'Reply Sent!',
+        description: `Your reply to ${activeGroup.user.name} has been sent.`,
+    });
+    setReplyText('');
+  }
 
   if (!activeGroup || !activeStatus) {
     return null;
   }
 
   return (
-    <div className="fixed inset-0 bg-black/90 z-50 flex items-center justify-center">
-      <div className="relative w-full h-full max-w-lg max-h-screen">
-        {/* Click handlers for next/prev */}
-        <div className="absolute left-0 top-0 h-full w-1/3 z-20" onClick={goToPrevStatus} />
-        <div className="absolute right-0 top-0 h-full w-1/3 z-20" onClick={goToNextStatus} />
-
+    <div className="fixed inset-0 bg-black/90 z-50 flex flex-col items-center justify-center" onMouseDown={pausePlayback} onMouseUp={resumePlayback} onTouchStart={pausePlayback} onTouchEnd={resumePlayback}>
+      <div className="relative w-full h-full max-w-lg max-h-screen flex flex-col">
         {/* Header */}
         <div className="absolute top-0 left-0 right-0 p-4 z-30 bg-gradient-to-b from-black/50 to-transparent">
           <div className="flex items-center justify-between w-full mb-2 gap-2">
@@ -197,35 +213,39 @@ const StatusViewer: React.FC<StatusViewerProps> = ({
               </div>
             </div>
             <div className="flex items-center gap-4">
-                 <button onClick={() => setIsPaused(!isPaused)} className="text-white">
+                 <button onClick={(e) => { e.stopPropagation(); setIsPaused(!isPaused); }} className="text-white">
                     {isPaused ? <Play size={24} /> : <Pause size={24} />}
                 </button>
-                 <button onClick={() => setIsMuted(!isMuted)} className="text-white">
+                 <button onClick={(e) => { e.stopPropagation(); setIsMuted(!isMuted); }} className="text-white">
                     {isMuted ? <VolumeX size={24} /> : <Volume2 size={24} />}
                 </button>
-                <button onClick={onClose} className="text-white">
+                <button onClick={(e) => { e.stopPropagation(); onClose(); }} className="text-white">
                   <X size={28} />
                 </button>
             </div>
           </div>
         </div>
 
+        {/* Click handlers for next/prev */}
+        <div className="absolute left-0 top-0 h-full w-1/3 z-20" onClick={(e) => { e.stopPropagation(); goToPrevStatus(); }} />
+        <div className="absolute right-0 top-0 h-full w-1/3 z-20" onClick={(e) => { e.stopPropagation(); goToNextStatus(); }} />
+
+
         {/* Content */}
         <div 
-          className="w-full h-full flex items-center justify-center"
-          onMouseDown={pausePlayback}
-          onMouseUp={resumePlayback}
-          onTouchStart={pausePlayback}
-          onTouchEnd={resumePlayback}
+          className="flex-1 w-full h-full flex items-center justify-center overflow-hidden"
         >
           {activeStatus.type === 'video' ? (
               <video 
                 ref={videoRef}
                 key={activeStatus.mediaUrl}
                 src={activeStatus.mediaUrl}
-                className="object-contain w-full h-full"
+                className="object-contain w-full h-auto max-h-full"
                 playsInline
+                autoPlay
                 muted={isMuted}
+                onPlay={() => setIsPaused(false)}
+                onPause={() => setIsPaused(true)}
               />
           ) : (
             <Image
@@ -237,18 +257,43 @@ const StatusViewer: React.FC<StatusViewerProps> = ({
             />
           )}
 
-          {activeStatus.caption && (
-             <div className="absolute bottom-10 left-4 right-4 p-4 bg-black/50 rounded-lg text-center">
-                <p className="text-white text-lg">{activeStatus.caption}</p>
+          {activeStatus.caption && !replyText && (
+             <div className="absolute bottom-20 left-4 right-4 p-2 bg-black/50 rounded-lg text-center pointer-events-none">
+                <p className="text-white text-base">{activeStatus.caption}</p>
              </div>
           )}
         </div>
 
+        {/* Reply Bar */}
+        <div className="px-4 pb-4 z-30" onMouseDown={(e) => e.stopPropagation()} onTouchStart={(e) => e.stopPropagation()}>
+            <div className="flex items-center gap-2">
+                <Input 
+                    type="text"
+                    placeholder={`Reply to ${activeGroup.user.name}...`}
+                    className="bg-black/30 text-white placeholder:text-gray-300 border-white/50 rounded-full focus-visible:ring-white"
+                    value={replyText}
+                    onChange={(e) => setReplyText(e.target.value)}
+                    onKeyDown={(e) => {
+                        if (e.key === 'Enter') handleSendReply();
+                    }}
+                />
+                <Button 
+                    variant="default"
+                    size="icon"
+                    className="rounded-full bg-primary flex-shrink-0"
+                    onClick={handleSendReply}
+                    disabled={!replyText.trim()}
+                >
+                    <Send className="w-5 h-5"/>
+                </Button>
+            </div>
+        </div>
+
         {/* Navigation Buttons (desktop) */}
-        <button onClick={goToPrevStatus} className="absolute left-2 top-1/2 -translate-y-1/2 z-30 bg-white/20 hover:bg-white/40 text-white rounded-full p-2 hidden md:block">
+        <button onClick={(e) => { e.stopPropagation(); goToPrevStatus(); }} className="absolute left-2 top-1/2 -translate-y-1/2 z-30 bg-white/20 hover:bg-white/40 text-white rounded-full p-2 hidden md:block">
             <ChevronLeft size={24} />
         </button>
-         <button onClick={goToNextStatus} className="absolute right-2 top-1/2 -translate-y-1/2 z-30 bg-white/20 hover:bg-white/40 text-white rounded-full p-2 hidden md:block">
+         <button onClick={(e) => { e.stopPropagation(); goToNextStatus(); }} className="absolute right-2 top-1/2 -translate-y-1/2 z-30 bg-white/20 hover:bg-white/40 text-white rounded-full p-2 hidden md:block">
             <ChevronRight size={24} />
         </button>
 
