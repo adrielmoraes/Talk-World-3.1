@@ -17,7 +17,6 @@ import { Loader2, Camera } from "lucide-react";
 import { auth, storage } from "@/lib/firebase";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { updateProfile } from "firebase/auth";
-import { users } from "@/lib/data";
 
 const profileSetupSchema = z.object({
   name: z.string().min(2, { message: "Name must be at least 2 characters." }),
@@ -27,7 +26,7 @@ const profileSetupSchema = z.object({
 type ProfileSetupValues = z.infer<typeof profileSetupSchema>;
 
 export default function ProfileSetupPage() {
-  const { user, userId, updateUserData } = useAuth();
+  const { user, userId, userData, updateUserData } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
@@ -65,7 +64,7 @@ export default function ProfileSetupPage() {
     setIsLoading(true);
 
     try {
-      let avatarUrl = user?.photoURL || `https://placehold.co/100x100.png?text=${data.name.charAt(0)}`;
+      let avatarUrl = userData?.avatar || user?.photoURL || `https://placehold.co/100x100.png?text=${data.name.charAt(0)}`;
       const avatarFile = data.avatarFile as File | undefined;
 
       if (avatarFile) {
@@ -74,22 +73,16 @@ export default function ProfileSetupPage() {
         avatarUrl = await getDownloadURL(snapshot.ref);
       }
 
-      // Update Firebase Auth user profile
+      // Update Firebase Auth user profile first
       await updateProfile(auth.currentUser, {
         displayName: data.name,
         photoURL: avatarUrl
       });
       
-      const defaultLanguageUser = users.find(u => u.language === 'en');
-
-      // Update user data in Firestore, ensuring all required fields are present
+      // Then update user data in Firestore
       await updateUserData({
-        id: userId, // Ensure the ID is being set
         name: data.name,
         avatar: avatarUrl,
-        language: defaultLanguageUser?.language || 'en',
-        languageFullName: defaultLanguageUser?.languageFullName || 'English',
-        gender: defaultLanguageUser?.gender || 'unspecified',
       });
 
       toast({
@@ -99,9 +92,9 @@ export default function ProfileSetupPage() {
       
       router.push('/chat');
 
-    } catch (error) {
+    } catch (error: any) {
       console.error("Profile setup failed:", error);
-      toast({ variant: 'destructive', title: 'Error', description: 'Failed to set up profile.' });
+      toast({ variant: 'destructive', title: 'Error', description: `Failed to set up profile: ${error.message}` });
     } finally {
       setIsLoading(false);
     }

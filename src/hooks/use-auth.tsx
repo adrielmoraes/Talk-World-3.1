@@ -1,3 +1,4 @@
+
 'use client'
 
 import { useState, useEffect, createContext, useContext, ReactNode } from 'react';
@@ -46,7 +47,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         if (userDoc.exists()) {
           setUserData(userDoc.data() as User);
         } else {
-          // Create a new profile for a new user
+          // Create a new profile for a new user if it doesn't exist
           const newUserProfile: User = {
             id: user.uid,
             name: user.displayName || 'New User',
@@ -55,8 +56,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             languageFullName: 'English',
             gender: 'unspecified',
           };
-          await setDoc(userDocRef, newUserProfile);
-          setUserData(newUserProfile);
+          try {
+            await setDoc(userDocRef, newUserProfile);
+            setUserData(newUserProfile);
+          } catch (error) {
+              console.error("Failed to create new user document:", error);
+          }
         }
 
       } else {
@@ -80,8 +85,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const updateUserData = async (data: Partial<User>) => {
     if (userId) {
         const userDocRef = doc(db, 'users', userId);
+        // Use `setDoc` with merge to either create or update the document.
         await setDoc(userDocRef, data, { merge: true });
-        setUserData(prev => prev ? { ...prev, ...data } : null);
+        // Update local state optimistically
+        setUserData(prev => prev ? { ...prev, ...data } : (data as User));
     }
   }
 
