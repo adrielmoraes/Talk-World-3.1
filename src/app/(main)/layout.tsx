@@ -13,8 +13,6 @@ import {
   Search,
   MoreVertical,
   Phone,
-  PhoneCall,
-  Video,
 } from 'lucide-react'
 
 import { AuthProvider, useAuth } from '@/hooks/use-auth'
@@ -119,6 +117,8 @@ function MainLayoutContent({ children }: { children: ReactNode }) {
 }
 
 export default function MainLayout({ children }: { children: ReactNode }) {
+  // We need AuthProvider here to wrap the content, but the main RootLayout also has it.
+  // The one in RootLayout handles the case for non-main layouts (login, verify, etc.)
   return (
     <AuthProvider>
       <MainLayoutContent>{children}</MainLayoutContent>

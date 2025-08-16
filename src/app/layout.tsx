@@ -21,6 +21,7 @@ export default function RootLayout({
       <head>
       </head>
       <body className="font-body antialiased h-full">
+        {/* AuthProvider wraps the entire app, making auth state available everywhere */}
         <AuthProvider>
           {children}
         </AuthProvider>

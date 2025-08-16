@@ -9,13 +9,11 @@ import { z } from 'zod'
 import { useToast } from '@/hooks/use-toast'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
+import { Form, FormControl, FormField, FormItem, FormMessage } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Loader2, ArrowLeft } from 'lucide-react'
 import { useAuth } from '@/hooks/use-auth'
 import Link from 'next/link'
-import { signInWithPhoneNumber } from 'firebase/auth'
-import { auth } from '@/lib/firebase'
 
 const verifyFormSchema = z.object({
   otp: z.string().length(6, { message: 'Your code must be 6 digits.' }),
@@ -59,7 +57,7 @@ export default function VerifyPage() {
         // Automatically trigger form submission
         onSubmit({ otp: otpValue });
     }
-  }, [otp]);
+  }, [otp, form]);
 
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>, index: number) => {
@@ -101,17 +99,11 @@ export default function VerifyPage() {
         description: "A new verification code is on its way."
     });
     try {
-        // This relies on the phone number being stored or accessible
-        // For this example, we assume it's not directly accessible and prompt the user to go back.
-        // In a real app, you might store the number temporarily in sessionStorage.
         toast({
             variant: "destructive",
             title: "Re-verification Needed",
             description: "Please go back and re-enter your phone number to get a new code.",
         });
-        // Or if you stored the number:
-        // const confirmationResult = await signInWithPhoneNumber(auth, storedPhoneNumber, window.recaptchaVerifier);
-        // window.confirmationResult = confirmationResult;
     } catch (error) {
         console.error("Error resending OTP", error);
         toast({
@@ -130,12 +122,12 @@ export default function VerifyPage() {
       try {
         const result = await window.confirmationResult.confirm(data.otp)
         const user = result.user;
-        setUser(user);
+        setUser(user); // Set user in auth context
         toast({
           title: 'Success!',
-          description: 'You have been successfully logged in.',
+          description: 'Phone number verified. Please set up your profile.',
         })
-        router.push('/chat')
+        router.push('/profile-setup') // Redirect to profile setup
       } catch (error: any) {
         console.error("Error verifying OTP: ", error)
         toast({
