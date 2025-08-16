@@ -14,8 +14,9 @@ import { Input } from "@/components/ui/input";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Loader2, Camera } from "lucide-react";
-import { storage } from "@/lib/firebase";
+import { auth, storage } from "@/lib/firebase";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
+import { updateProfile } from "firebase/auth";
 
 const profileSetupSchema = z.object({
   name: z.string().min(2, { message: "Name must be at least 2 characters." }),
@@ -56,7 +57,7 @@ export default function ProfileSetupPage() {
   };
 
   const onSubmit = async (data: ProfileSetupValues) => {
-    if (!userId) {
+    if (!userId || !auth.currentUser) {
       toast({ variant: 'destructive', title: 'Error', description: 'No user session found.' });
       return;
     }
@@ -72,6 +73,13 @@ export default function ProfileSetupPage() {
         avatarUrl = await getDownloadURL(snapshot.ref);
       }
 
+      // Update Firebase Auth user profile
+      await updateProfile(auth.currentUser, {
+        displayName: data.name,
+        photoURL: avatarUrl
+      });
+      
+      // Update user data in Firestore
       await updateUserData({
         name: data.name,
         avatar: avatarUrl,
