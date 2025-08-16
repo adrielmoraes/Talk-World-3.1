@@ -2,8 +2,8 @@
 'use client'
 
 import { useState, useEffect, useRef, useCallback } from 'react'
-import type { Chat, Message } from '@/lib/data'
-import { users } from '@/lib/data'
+import type { Chat, Message, User } from '@/lib/data'
+import { users as mockUsers } from '@/lib/data'
 import { cn } from '@/lib/utils'
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar'
 import { Button } from './ui/button'
@@ -15,7 +15,7 @@ import { useToast } from '@/hooks/use-toast'
 import { ScrollArea } from './ui/scroll-area'
 import { Separator } from './ui/separator'
 import { db } from '@/lib/firebase'
-import { collection, addDoc, query, orderBy, onSnapshot, Timestamp, doc, deleteDoc, serverTimestamp, updateDoc, where, getDocs, writeBatch, setDoc } from 'firebase/firestore'
+import { collection, addDoc, query, orderBy, onSnapshot, Timestamp, doc, deleteDoc, serverTimestamp, updateDoc, where, getDocs, writeBatch, setDoc, getDoc } from 'firebase/firestore'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './ui/tooltip'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu'
 import { useAuth } from '@/hooks/use-auth'
@@ -69,13 +69,25 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const [recordingTime, setRecordingTime] = useState(0);
   const recordingIntervalRef = useRef<NodeJS.Timeout | null>(null);
-  const { user, userId } = useAuth();
+  const { userId, userData: currentUser } = useAuth();
+  const [otherUser, setOtherUser] = useState<User | null>(null);
   const [otherUserStatus, setOtherUserStatus] = useState<string>('Online');
   const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   
   const currentUserId = userId;
-  const currentUser = users.find(u => u.id === userId) || { id: user?.uid || '', name: 'You', avatar: '', language: 'en', languageFullName: 'English' };
-  const otherUser = users.find(u => u.id === chat.users.find(id => id !== currentUser.id))!
+
+  useEffect(() => {
+    const fetchOtherUser = async () => {
+        const otherUserId = chat.users.find(id => id !== currentUserId);
+        if (otherUserId) {
+            const userDoc = await getDoc(doc(db, 'users', otherUserId));
+            if (userDoc.exists()) {
+                setOtherUser(userDoc.data() as User);
+            }
+        }
+    };
+    fetchOtherUser();
+  }, [chat.users, currentUserId]);
 
   useEffect(() => {
     setIsMounted(true);
@@ -128,7 +140,7 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
   
   useEffect(() => {
     const markMessagesAsRead = async () => {
-      if (!currentUserId || !chat.id) return;
+      if (!currentUserId || !chat.id || !otherUser?.id) return;
 
       const messagesRef = collection(db, `chats/${chat.id}/messages`);
       // Update status for messages sent by the other user
@@ -146,7 +158,7 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
     };
 
     markMessagesAsRead();
-  }, [messages, chat.id, currentUserId, otherUser.id]);
+  }, [messages, chat.id, currentUserId, otherUser?.id]);
 
   useEffect(() => {
     if (scrollAreaRef.current) {
@@ -207,7 +219,7 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
   };
   
   const handleSendAudio = async () => {
-    if (audioChunks.length === 0 || !currentUserId) return;
+    if (audioChunks.length === 0 || !currentUserId || !currentUser || !otherUser) return;
     setIsSending(true);
 
     const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
@@ -228,6 +240,7 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
             audioDataUri: base64Audio,
             sourceLanguage: currentUser.languageFullName,
             targetLanguage: otherUser.languageFullName,
+            gender: currentUser.gender,
           });
           audioUrlToSend = result.translatedAudioUri; // The audio for the other user is the translated one
           textToSend = result.transcript; // The "text" is the original transcript
@@ -241,6 +254,7 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
             audioDataUri: base64Audio,
             sourceLanguage: currentUser.languageFullName,
             targetLanguage: currentUser.languageFullName, // Translate to same language just for STT
+            gender: currentUser.gender,
            });
            textToSend = result.transcript;
            audioUrlToSend = base64Audio; // Send original audio
@@ -276,7 +290,7 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
 
 
   const handleSend = async () => {
-    if (!input.trim() || !currentUserId) return;
+    if (!input.trim() || !currentUserId || !currentUser || !otherUser) return;
     setIsSending(true);
 
     if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
@@ -289,7 +303,8 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
     let replyInfo = null;
 
     if (replyingTo) {
-      const replyingToUser = users.find(u => u.id === replyingTo.senderId);
+      // Find sender name from mock data as fallback
+      const replyingToUser = mockUsers.find(u => u.id === replyingTo.senderId);
       replyInfo = {
         messageId: replyingTo.id,
         text: getMessageText(replyingTo),
@@ -353,11 +368,11 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
       return message.text;
     }
     // If the message is from the current user, show original text
-    if (message.senderId === currentUser.id) {
+    if (message.senderId === currentUserId) {
         return message.text;
     }
     // Otherwise, show the translation for the current user's language, or fallback to original
-    return message.translations?.[currentUser.language] || message.text;
+    return message.translations?.[currentUser!.language] || message.text;
   }
 
   const getAudioUrl = (message: Message) => {
@@ -399,7 +414,7 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
   };
 
   const wasTranslated = (message: Message) => {
-     return !message.isVoiceMessage && message.senderId !== currentUserId && message.translations?.[currentUser.language] && message.translations?.[currentUser.language] !== message.text;
+     return !message.isVoiceMessage && message.senderId !== currentUserId && currentUser && message.translations?.[currentUser.language] && message.translations?.[currentUser.language] !== message.text;
   }
 
 
@@ -415,18 +430,14 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
     return acc;
   }, {} as { [key: string]: typeof messages });
 
-  if (!isMounted) {
-    return null;
-  }
-  
-  if (!otherUser) {
+  if (!isMounted || !otherUser || !currentUser) {
     return (
         <div className="flex items-center justify-center h-full">
-            <p>Chat participant not found.</p>
+            <p>Loading chat...</p>
         </div>
     )
   }
-
+  
   return (
     <div className="flex flex-col h-full bg-[#E5DDD5]">
       <header className="flex items-center p-3 border-b border-gray-300 bg-[#F0F4F8] shadow-sm">
@@ -454,8 +465,10 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
               </div>
               <div className="space-y-2">
                 {dateMessages.map((message) => {
-                  const sender = users.find(u => u.id === message.senderId)!
-                  const isCurrentUser = message.senderId === currentUserId
+                  const senderId = message.senderId;
+                  const isCurrentUser = senderId === currentUserId;
+                  // Use mockUsers as a fallback if real-time user data isn't available for old messages
+                  const sender = (senderId === currentUserId ? currentUser : otherUser) || mockUsers.find(u => u.id === senderId);
 
                   return (
                     <div key={message.id} className={cn('flex items-end gap-2 group', isCurrentUser ? 'justify-end' : 'justify-start')}>
@@ -538,7 +551,7 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
          {replyingTo && (
             <div className="p-2 mb-2 bg-muted rounded-md flex justify-between items-center">
               <div>
-                <p className="font-bold text-sm">Replying to {users.find(u => u.id === replyingTo.senderId)?.name}</p>
+                <p className="font-bold text-sm">Replying to {mockUsers.find(u => u.id === replyingTo.senderId)?.name}</p>
                 <p className="text-xs text-muted-foreground truncate">{getMessageText(replyingTo)}</p>
               </div>
               <Button variant="ghost" size="icon" onClick={() => setReplyingTo(null)}>

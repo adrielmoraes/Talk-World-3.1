@@ -1,15 +1,15 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useAuth } from '@/hooks/use-auth';
 import { useRouter } from 'next/navigation';
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { ChevronRight, User, Bell, Lock, HelpCircle, LogOut, Languages, KeyRound, Database, Smile } from 'lucide-react';
+import { ChevronRight, Bell, Lock, HelpCircle, LogOut, Languages, KeyRound, Database, Smile } from 'lucide-react';
 import Link from 'next/link';
-import { users } from '@/lib/data';
+import { users as mockUsers } from '@/lib/data'; // for language full name mapping
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { Separator } from '@/components/ui/separator';
@@ -17,31 +17,41 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Label } from '@/components/ui/label';
 
 export default function SettingsPage() {
-    const { user, logout } = useAuth();
+    const { user, userData, logout, updateUserData, loading } = useAuth();
     const router = useRouter();
     const { toast } = useToast();
     
-    const mockUser = users.find(u => u.id === '1');
-    const [language, setLanguage] = useState(mockUser?.language || 'en');
-    const [gender, setGender] = useState(mockUser?.gender || 'unspecified');
+    const [language, setLanguage] = useState(userData?.language || 'en');
+    const [gender, setGender] = useState(userData?.gender || 'unspecified');
+
+    useEffect(() => {
+        if (userData) {
+            setLanguage(userData.language);
+            setGender(userData.gender);
+        }
+    }, [userData]);
 
     const handleLogout = async () => {
         await logout();
         router.push('/login');
     };
     
-    const handleLanguageChange = (value: string) => {
-        setLanguage(value);
-        const selectedUser = users.find(u => u.language === value);
-        toast({
-            title: 'Language Updated',
-            description: `Your primary language is now ${selectedUser?.languageFullName}.`,
-        });
+    const handleLanguageChange = async (value: string) => {
+        const selectedUser = mockUsers.find(u => u.language === value);
+        if (selectedUser) {
+            setLanguage(value);
+            await updateUserData({ language: value, languageFullName: selectedUser.languageFullName });
+            toast({
+                title: 'Language Updated',
+                description: `Your primary language is now ${selectedUser?.languageFullName}.`,
+            });
+        }
     }
 
-    const handleGenderChange = (value: 'male' | 'female' | 'unspecified') => {
+    const handleGenderChange = async (value: 'male' | 'female' | 'unspecified') => {
         setGender(value);
-         toast({
+        await updateUserData({ gender: value });
+        toast({
             title: 'Gender Updated',
             description: `Your voice will now be synthesized based on your selection.`,
         });
@@ -55,8 +65,12 @@ export default function SettingsPage() {
         { icon: HelpCircle, label: 'Help', description: 'Help center, contact us, privacy policy', href: '/settings/help' },
     ];
 
-    if (!user) {
-        return null;
+    if (loading || !user || !userData) {
+        return (
+             <div className="flex items-center justify-center h-full">
+                <p>Loading settings...</p>
+            </div>
+        );
     }
 
     return (
@@ -66,11 +80,11 @@ export default function SettingsPage() {
                     <CardHeader>
                         <Link href="/profile" className="flex items-center gap-4 p-2 -m-2 rounded-lg hover:bg-accent">
                             <Avatar className="h-16 w-16">
-                                 <AvatarImage src={user.photoURL || "https://placehold.co/100x100.png"} alt="User avatar" data-ai-hint="male avatar" />
-                                <AvatarFallback>{user.displayName ? user.displayName.substring(0, 2).toUpperCase() : 'U'}</AvatarFallback>
+                                 <AvatarImage src={user.photoURL || userData.avatar} alt="User avatar" />
+                                <AvatarFallback>{userData.name ? userData.name.substring(0, 2).toUpperCase() : 'U'}</AvatarFallback>
                             </Avatar>
                             <div>
-                                <CardTitle className="text-2xl">{user.displayName || 'User'}</CardTitle>
+                                <CardTitle className="text-2xl">{userData.name || 'User'}</CardTitle>
                                 <CardDescription>{user.email || 'user@example.com'}</CardDescription>
                             </div>
                         </Link>

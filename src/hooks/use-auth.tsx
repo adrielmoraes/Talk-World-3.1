@@ -1,40 +1,68 @@
 'use client'
 
 import { useState, useEffect, createContext, useContext, ReactNode } from 'react';
-import { auth } from '@/lib/firebase';
+import { auth, db } from '@/lib/firebase';
 import type { User as FirebaseUser } from 'firebase/auth';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
+import type { User } from '@/lib/data';
 
 interface AuthContextType {
   user: FirebaseUser | null;
   loading: boolean;
+  userData: User | null;
   setUser: (user: FirebaseUser | null) => void;
   logout: () => Promise<void>;
   userId: string | null;
+  updateUserData: (data: Partial<User>) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType>({
   user: null,
   loading: true,
+  userData: null,
   setUser: () => {},
   logout: async () => {},
   userId: null,
+  updateUserData: async () => {},
 });
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<FirebaseUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [userId, setUserId] = useState<string | null>(null);
+  const [userData, setUserData] = useState<User | null>(null);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      setLoading(true);
       if (user) {
         setUser(user);
-        // Use the actual Firebase UID as the unique user identifier
         setUserId(user.uid);
+        
+        const userDocRef = doc(db, 'users', user.uid);
+        const userDoc = await getDoc(userDocRef);
+
+        if (userDoc.exists()) {
+          setUserData(userDoc.data() as User);
+        } else {
+          // Create a new profile for a new user
+          const newUserProfile: User = {
+            id: user.uid,
+            name: user.displayName || 'New User',
+            avatar: user.photoURL || `https://placehold.co/100x100.png?text=${(user.displayName || 'U').charAt(0)}`,
+            language: 'en',
+            languageFullName: 'English',
+            gender: 'unspecified',
+          };
+          await setDoc(userDocRef, newUserProfile);
+          setUserData(newUserProfile);
+        }
+
       } else {
         setUser(null);
         setUserId(null);
+        setUserData(null);
       }
       setLoading(false);
     });
@@ -46,10 +74,19 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     await signOut(auth);
     setUser(null);
     setUserId(null);
+    setUserData(null);
   };
+  
+  const updateUserData = async (data: Partial<User>) => {
+    if (userId) {
+        const userDocRef = doc(db, 'users', userId);
+        await setDoc(userDocRef, data, { merge: true });
+        setUserData(prev => prev ? { ...prev, ...data } : null);
+    }
+  }
 
   return (
-    <AuthContext.Provider value={{ user, loading, setUser, logout, userId }}>
+    <AuthContext.Provider value={{ user, loading, userData, setUser, logout, userId, updateUserData }}>
       {children}
     </AuthContext.Provider>
   );

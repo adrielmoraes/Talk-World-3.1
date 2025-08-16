@@ -3,7 +3,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { users } from '@/lib/data';
+import { users as mockUsers, type User } from '@/lib/data';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Mic, MicOff, PhoneOff, Video, VideoOff, SwitchCamera } from 'lucide-react';
@@ -14,16 +14,17 @@ import { processVoiceMessage } from '@/ai/flows/process-voice-message';
 import VoiceMessagePlayer from '@/components/voice-message-player';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useVoiceActivityDetector } from '@/hooks/use-voice-activity-detector';
+import { doc, getDoc } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
 
 export default function VideoCallPage() {
   const router = useRouter();
   const params = useParams();
   const { toast } = useToast();
-  const { userId } = useAuth();
+  const { userId, userData: currentUser } = useAuth();
 
   const contactId = params.contactId as string;
-  const contact = users.find((u) => u.id === contactId);
-  const currentUser = users.find((u) => u.id === userId);
+  const [contact, setContact] = useState<User | null>(null);
 
   const [callStatus, setCallStatus] = useState('Connecting...');
   const [isMuted, setIsMuted] = useState(false);
@@ -39,7 +40,29 @@ export default function VideoCallPage() {
   const remoteVideoRef = useRef<HTMLVideoElement>(null); // For a real app, this would come from WebRTC
   const localStreamRef = useRef<MediaStream | null>(null);
 
-  const needsTranslation = currentUser?.language !== contact?.language;
+  const [needsTranslation, setNeedsTranslation] = useState(false);
+  
+  useEffect(() => {
+    const fetchContact = async () => {
+        const userDoc = await getDoc(doc(db, 'users', contactId));
+        if (userDoc.exists()) {
+            setContact(userDoc.data() as User);
+        } else {
+            // Fallback to mock data if not in DB
+            setContact(mockUsers.find(u => u.id === contactId) || null);
+        }
+    };
+    if (contactId) {
+        fetchContact();
+    }
+  }, [contactId]);
+
+  useEffect(() => {
+    if (currentUser && contact) {
+        setNeedsTranslation(currentUser.language !== contact.language);
+    }
+  }, [currentUser, contact]);
+
 
   // Stop all media tracks
   const stopAllStreams = () => {
@@ -130,7 +153,7 @@ export default function VideoCallPage() {
       stopAllStreams();
       stopVAD();
     };
-  }, [cameraFacingMode]);
+  }, [cameraFacingMode, needsTranslation]); // Re-run if needsTranslation changes
 
   const handleEndCall = () => {
     stopAllStreams();
@@ -171,7 +194,7 @@ export default function VideoCallPage() {
   }
 
   if (!contact || !currentUser) {
-    return <div className="flex h-screen items-center justify-center">Contact not found</div>;
+    return <div className="flex h-screen items-center justify-center">Loading contact...</div>;
   }
 
   return (

@@ -1,11 +1,11 @@
 
 'use client'
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { marketplaceAds, users } from "@/lib/data";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { marketplaceAds, users as mockUsers } from "@/lib/data";
 import { Edit, Star, Camera, Save, X, Phone, Mail, Languages } from "lucide-react";
 import Image from "next/image";
 import { useAuth } from "@/hooks/use-auth";
@@ -14,47 +14,49 @@ import { useToast } from "@/hooks/use-toast";
 import { Separator } from "@/components/ui/separator";
 
 export default function ProfilePage() {
-  const { user: authUser } = useAuth();
+  const { user, userData, loading, updateUserData } = useAuth();
   const { toast } = useToast();
   
-  const user = users.find(u => u.id === '1'); 
-  const userAds = marketplaceAds.filter(ad => ad.sellerId === user?.id);
+  const userAds = marketplaceAds.filter(ad => ad.sellerId === userData?.id);
   
   const [isEditing, setIsEditing] = useState(false);
-  
-  // Initialize state with authUser data or fallbacks
-  const [displayName, setDisplayName] = useState(authUser?.displayName || user?.name || 'User');
-  const [tempDisplayName, setTempDisplayName] = useState(displayName);
+  const [displayName, setDisplayName] = useState('');
+  const [tempDisplayName, setTempDisplayName] = useState('');
 
-  if (!user || !authUser) {
+  useEffect(() => {
+    if (userData) {
+      setDisplayName(userData.name);
+      setTempDisplayName(userData.name);
+    }
+  }, [userData]);
+
+  if (loading || !userData || !user) {
     return (
       <div className="p-4 sm:p-6">
         <Card>
           <CardHeader>
             <CardTitle>User Profile</CardTitle>
-            <CardDescription>Could not find user details or you are not logged in.</CardDescription>
+            <CardDescription>Loading profile...</CardDescription>
           </CardHeader>
         </Card>
       </div>
     )
   }
   
-  const displayEmail = authUser.email || "user@example.com";
-  const displayPhone = authUser.phoneNumber || "No phone number linked";
-  const displayLanguage = user.languageFullName;
+  const displayEmail = user.email || "user@example.com";
+  const displayPhone = user.phoneNumber || "No phone number linked";
+  const displayLanguage = userData.languageFullName;
 
   const handleEditToggle = () => {
     if (isEditing) {
-        // If canceling, reset temp name
-        setTempDisplayName(displayName);
+        setTempDisplayName(displayName); // Reset temp name on cancel
     }
     setIsEditing(!isEditing);
   }
 
-  const handleSave = () => {
+  const handleSave = async () => {
     setDisplayName(tempDisplayName);
-    // In a real app, you would call a function to update the user's profile in Firebase Auth and Firestore.
-    // e.g., updateProfile(auth.currentUser, { displayName: tempDisplayName });
+    await updateUserData({ name: tempDisplayName });
     toast({
         title: "Profile Updated",
         description: "Your information has been saved successfully.",
@@ -68,7 +70,7 @@ export default function ProfilePage() {
         <CardHeader className="text-center">
             <div className="relative w-32 h-32 mx-auto">
                  <Avatar className="h-full w-full border-4 border-primary/50">
-                    <AvatarImage src={authUser.photoURL || user.avatar} alt={displayName} />
+                    <AvatarImage src={user.photoURL || userData.avatar} alt={displayName} />
                     <AvatarFallback>{displayName.substring(0, 2).toUpperCase()}</AvatarFallback>
                 </Avatar>
                 <Button variant="outline" size="icon" className="absolute bottom-1 right-1 h-8 w-8 rounded-full bg-background">
@@ -87,16 +89,16 @@ export default function ProfilePage() {
                 ) : (
                     <CardTitle className="text-3xl font-bold">{displayName}</CardTitle>
                 )}
-                 {user.rating && (
+                 {userData.rating && (
                     <div className="flex items-center gap-2 mt-3 justify-center">
                         <div className="flex items-center gap-0.5 text-yellow-500">
                           {Array.from({ length: 5 }).map((_, i) => (
-                              <Star key={i} className={`w-5 h-5 ${i < Math.round(user.rating!) ? 'fill-current' : 'fill-muted stroke-muted-foreground'}`} />
+                              <Star key={i} className={`w-5 h-5 ${i < Math.round(userData.rating!) ? 'fill-current' : 'fill-muted stroke-muted-foreground'}`} />
                           ))}
                         </div>
                          <span className="text-muted-foreground text-sm font-semibold">
-                            {user.rating.toFixed(1)} 
-                            <span className="font-normal"> ({user.reviews} reviews)</span>
+                            {userData.rating.toFixed(1)} 
+                            <span className="font-normal"> ({userData.reviews} reviews)</span>
                          </span>
                     </div>
                 )}

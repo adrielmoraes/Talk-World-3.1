@@ -3,7 +3,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { users } from '@/lib/data';
+import { users as mockUsers, type User } from '@/lib/data';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Mic, MicOff, PhoneOff, Keypad, Volume2, UserPlus } from 'lucide-react';
@@ -14,16 +14,17 @@ import { processVoiceMessage } from '@/ai/flows/process-voice-message';
 import VoiceMessagePlayer from '@/components/voice-message-player';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useVoiceActivityDetector } from '@/hooks/use-voice-activity-detector';
+import { doc, getDoc } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
 
 export default function CallPage() {
     const router = useRouter();
     const params = useParams();
     const { toast } = useToast();
-    const { userId } = useAuth();
+    const { userId, userData: currentUser } = useAuth();
     
     const contactId = params.contactId as string;
-    const contact = users.find(u => u.id === contactId);
-    const currentUser = users.find((u) => u.id === userId);
+    const [contact, setContact] = useState<User | null>(null);
 
     const [callStatus, setCallStatus] = useState('Calling...');
     const [isMuted, setIsMuted] = useState(false);
@@ -35,7 +36,27 @@ export default function CallPage() {
     const [isProcessing, setIsProcessing] = useState(false);
 
     const localStreamRef = useRef<MediaStream | null>(null);
-    const needsTranslation = currentUser?.language !== contact?.language;
+    const [needsTranslation, setNeedsTranslation] = useState(false);
+
+    useEffect(() => {
+        const fetchContact = async () => {
+            const userDoc = await getDoc(doc(db, 'users', contactId));
+            if (userDoc.exists()) {
+                setContact(userDoc.data() as User);
+            } else {
+                 setContact(mockUsers.find(u => u.id === contactId) || null);
+            }
+        };
+        if (contactId) {
+            fetchContact();
+        }
+    }, [contactId]);
+
+    useEffect(() => {
+        if (currentUser && contact) {
+            setNeedsTranslation(currentUser.language !== contact.language);
+        }
+    }, [currentUser, contact]);
 
     const stopAllStreams = () => {
         if (localStreamRef.current) {
@@ -113,7 +134,7 @@ export default function CallPage() {
             stopAllStreams();
             stop();
         };
-    }, []);
+    }, [needsTranslation]);
 
     const handleEndCall = () => {
         stopAllStreams();
@@ -142,8 +163,7 @@ export default function CallPage() {
     if (!contact || !currentUser) {
         return (
             <div className="flex items-center justify-center h-screen bg-background text-foreground">
-                <p>Contact not found.</p>
-                <Button onClick={() => router.back()} className="mt-4">Go Back</Button>
+                <p>Loading contact...</p>
             </div>
         );
     }
