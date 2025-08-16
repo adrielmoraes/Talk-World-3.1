@@ -13,8 +13,7 @@ import { useToast } from '@/hooks/use-toast';
 import { processVoiceMessage } from '@/ai/flows/process-voice-message';
 import VoiceMessagePlayer from '@/components/voice-message-player';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-
-const RECORDING_INTERVAL = 5000; // Process audio every 5 seconds
+import { useVoiceActivityDetector } from '@/hooks/use-voice-activity-detector';
 
 export default function CallPage() {
     const router = useRouter();
@@ -35,11 +34,7 @@ export default function CallPage() {
     const [translatedAudioUri, setTranslatedAudioUri] = useState('');
     const [isProcessing, setIsProcessing] = useState(false);
 
-    const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-    const audioChunksRef = useRef<Blob[]>([]);
-    const recordingIntervalRef = useRef<NodeJS.Timeout | null>(null);
     const localStreamRef = useRef<MediaStream | null>(null);
-
     const needsTranslation = currentUser?.language !== contact?.language;
 
     const stopAllStreams = () => {
@@ -47,70 +42,10 @@ export default function CallPage() {
             localStreamRef.current.getTracks().forEach((track) => track.stop());
             localStreamRef.current = null;
         }
-        if (recordingIntervalRef.current) clearInterval(recordingIntervalRef.current);
-    };
-
-    const setupMedia = async () => {
-        stopAllStreams();
-        try {
-            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-            localStreamRef.current = stream;
-            setHasPermissions(true);
-            setCallStatus('Connected');
-
-            if (needsTranslation) {
-                mediaRecorderRef.current = new MediaRecorder(stream);
-                mediaRecorderRef.current.ondataavailable = (event) => {
-                    if (event.data.size > 0) {
-                        audioChunksRef.current.push(event.data);
-                    }
-                };
-                mediaRecorderRef.current.onstop = handleRecordingStop;
-            }
-        } catch (error) {
-            console.error('Error accessing media devices.', error);
-            setHasPermissions(false);
-            toast({
-                variant: 'destructive',
-                title: 'Permissions Denied',
-                description: 'Microphone access is required for calls.',
-            });
-            setCallStatus('Permissions denied');
-        }
     };
     
-    useEffect(() => {
-        setupMedia();
-        return () => stopAllStreams();
-    }, []);
-
-    const startRecordingInterval = () => {
-        if (recordingIntervalRef.current) clearInterval(recordingIntervalRef.current);
-        recordingIntervalRef.current = setInterval(() => {
-            if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'inactive' && !isMuted) {
-                audioChunksRef.current = [];
-                mediaRecorderRef.current.start();
-                setTimeout(() => {
-                    if (mediaRecorderRef.current?.state === 'recording') {
-                        mediaRecorderRef.current.stop();
-                    }
-                }, RECORDING_INTERVAL);
-            }
-        }, RECORDING_INTERVAL);
-    };
-
-    useEffect(() => {
-        if (hasPermissions && !isMuted && needsTranslation) {
-            startRecordingInterval();
-        } else {
-            if (recordingIntervalRef.current) clearInterval(recordingIntervalRef.current);
-        }
-    }, [hasPermissions, isMuted, needsTranslation]);
-
-
-    const handleRecordingStop = async () => {
-        const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
-        if(audioBlob.size === 0) return;
+    const handleChunkReady = async (audioBlob: Blob) => {
+        if(audioBlob.size === 0 || !needsTranslation) return;
 
         setIsProcessing(true);
         const reader = new FileReader();
@@ -140,17 +75,66 @@ export default function CallPage() {
         };
     };
 
+    const { start, stop } = useVoiceActivityDetector({
+        onChunkReady: handleChunkReady,
+        minChunkDuration: 3000,
+        maxChunkDuration: 5000,
+        silenceThreshold: -45, // dB
+        silenceDuration: 1500, // ms
+    });
+
+    const setupMedia = async () => {
+        stopAllStreams();
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            localStreamRef.current = stream;
+            setHasPermissions(true);
+            setCallStatus('Connected');
+
+            if (needsTranslation) {
+                start(stream);
+            }
+        } catch (error) {
+            console.error('Error accessing media devices.', error);
+            setHasPermissions(false);
+            toast({
+                variant: 'destructive',
+                title: 'Permissions Denied',
+                description: 'Microphone access is required for calls.',
+            });
+            setCallStatus('Permissions denied');
+        }
+    };
+    
+    useEffect(() => {
+        setupMedia();
+        return () => {
+            stopAllStreams();
+            stop();
+        };
+    }, []);
+
     const handleEndCall = () => {
         stopAllStreams();
+        stop();
         router.back();
     };
 
     const toggleMute = () => {
         if (localStreamRef.current) {
+            const isCurrentlyMuted = isMuted;
             localStreamRef.current.getAudioTracks().forEach(track => {
-                track.enabled = !track.enabled;
+                track.enabled = isCurrentlyMuted;
             });
-            setIsMuted(prev => !prev);
+            setIsMuted(!isCurrentlyMuted);
+
+            if (needsTranslation) {
+                if (!isCurrentlyMuted) {
+                    stop(); // Stop VAD when muting
+                } else {
+                    start(localStreamRef.current); // Start VAD when unmuting
+                }
+            }
         }
     }
 
@@ -246,6 +230,3 @@ export default function CallPage() {
         </div>
     );
 }
-
-
-    

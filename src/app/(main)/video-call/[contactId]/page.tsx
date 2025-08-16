@@ -13,8 +13,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { processVoiceMessage } from '@/ai/flows/process-voice-message';
 import VoiceMessagePlayer from '@/components/voice-message-player';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-
-const RECORDING_INTERVAL = 5000; // Process audio every 5 seconds
+import { useVoiceActivityDetector } from '@/hooks/use-voice-activity-detector';
 
 export default function VideoCallPage() {
   const router = useRouter();
@@ -38,9 +37,6 @@ export default function VideoCallPage() {
 
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null); // For a real app, this would come from WebRTC
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const audioChunksRef = useRef<Blob[]>([]);
-  const recordingIntervalRef = useRef<NodeJS.Timeout | null>(null);
   const localStreamRef = useRef<MediaStream | null>(null);
 
   const needsTranslation = currentUser?.language !== contact?.language;
@@ -52,12 +48,52 @@ export default function VideoCallPage() {
       localStreamRef.current = null;
     }
     if (localVideoRef.current) localVideoRef.current.srcObject = null;
-    if (recordingIntervalRef.current) clearInterval(recordingIntervalRef.current);
   };
   
+  const handleChunkReady = async (audioBlob: Blob) => {
+      if(audioBlob.size === 0 || !needsTranslation) return;
+
+      setIsProcessing(true);
+      const reader = new FileReader();
+      reader.readAsDataURL(audioBlob);
+      reader.onloadend = async () => {
+          const base64Audio = reader.result as string;
+          try {
+              if (currentUser && contact) {
+                  const result = await processVoiceMessage({
+                      audioDataUri: base64Audio,
+                      sourceLanguage: currentUser.languageFullName,
+                      targetLanguage: contact.languageFullName,
+                  });
+                  setLocalTranscript(result.transcript);
+                  setTranslatedAudioUri(result.translatedAudioUri);
+              }
+          } catch (error) {
+              console.error("AI processing failed", error);
+              toast({
+                  variant: 'destructive',
+                  title: 'AI Error',
+                  description: 'Could not process audio translation.',
+              });
+          } finally {
+              setIsProcessing(false);
+          }
+      };
+  };
+
+  const { start: startVAD, stop: stopVAD } = useVoiceActivityDetector({
+      onChunkReady: handleChunkReady,
+      minChunkDuration: 3000,
+      maxChunkDuration: 5000,
+      silenceThreshold: -45,
+      silenceDuration: 1500,
+  });
+
+
   // Setup camera and microphone
   const setupMedia = async (facingMode: 'user' | 'environment') => {
     stopAllStreams();
+    stopVAD();
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode },
@@ -71,15 +107,8 @@ export default function VideoCallPage() {
       setHasPermissions(true);
       setCallStatus('Connected');
 
-      // If translation is needed, set up the MediaRecorder
       if (needsTranslation) {
-        mediaRecorderRef.current = new MediaRecorder(stream);
-        mediaRecorderRef.current.ondataavailable = (event) => {
-          if (event.data.size > 0) {
-            audioChunksRef.current.push(event.data);
-          }
-        };
-        mediaRecorderRef.current.onstop = handleRecordingStop;
+        startVAD(stream);
       }
 
     } catch (error) {
@@ -94,97 +123,45 @@ export default function VideoCallPage() {
     }
   };
   
-  // Effect to set up media on initial render and when camera facing mode changes
   useEffect(() => {
     setupMedia(cameraFacingMode);
-    return () => stopAllStreams();
-  }, [cameraFacingMode]);
-
-
-  // Starts the recording interval if translation is needed and the call is not muted
-  const startRecordingInterval = () => {
-    if (recordingIntervalRef.current) clearInterval(recordingIntervalRef.current);
-    recordingIntervalRef.current = setInterval(() => {
-      // Start a new recording chunk if the recorder is inactive
-      if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'inactive' && !isMuted) {
-        audioChunksRef.current = [];
-        mediaRecorderRef.current.start();
-        
-        // Stop the recording after the interval to process the chunk
-        setTimeout(() => {
-          if(mediaRecorderRef.current?.state === 'recording'){
-            mediaRecorderRef.current.stop();
-          }
-        }, RECORDING_INTERVAL);
-      }
-    }, RECORDING_INTERVAL);
-  };
-  
-  // Effect to manage the recording interval based on permissions and mute state
-  useEffect(() => {
-    if(hasPermissions && !isMuted && needsTranslation) {
-        startRecordingInterval();
-    } else {
-        if(recordingIntervalRef.current) clearInterval(recordingIntervalRef.current);
-    }
-  }, [hasPermissions, isMuted, needsTranslation]);
-
-  // Processes the recorded audio chunk when recording stops
-  const handleRecordingStop = async () => {
-    const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
-    if(audioBlob.size === 0) return;
-
-    setIsProcessing(true);
-    const reader = new FileReader();
-    reader.readAsDataURL(audioBlob);
-    reader.onloadend = async () => {
-      const base64Audio = reader.result as string;
-      
-      try {
-        if (currentUser && contact) {
-          const result = await processVoiceMessage({
-            audioDataUri: base64Audio,
-            sourceLanguage: currentUser.languageFullName,
-            targetLanguage: contact.languageFullName,
-          });
-          setLocalTranscript(result.transcript);
-          // In a real app, this URI would be sent to the other peer via a signaling server.
-          // For this simulation, we'll "receive" it and play it to demonstrate the TTS part.
-          setTranslatedAudioUri(result.translatedAudioUri);
-        }
-      } catch (error) {
-        console.error("AI processing failed", error);
-        toast({
-          variant: 'destructive',
-          title: 'AI Error',
-          description: 'Could not process audio translation.',
-        });
-      } finally {
-        setIsProcessing(false);
-      }
+    return () => {
+      stopAllStreams();
+      stopVAD();
     };
-  };
+  }, [cameraFacingMode]);
 
   const handleEndCall = () => {
     stopAllStreams();
+    stopVAD();
     router.back();
   };
 
   const toggleMute = () => {
     if (localStreamRef.current) {
+        const isCurrentlyMuted = isMuted;
         localStreamRef.current.getAudioTracks().forEach(track => {
-            track.enabled = !track.enabled;
+            track.enabled = isCurrentlyMuted; // Enable if it was muted, disable if not
         });
-        setIsMuted(prev => !prev);
+        setIsMuted(!isCurrentlyMuted);
+
+        if (needsTranslation) {
+          if (!isCurrentlyMuted) {
+            stopVAD();
+          } else {
+            startVAD(localStreamRef.current);
+          }
+        }
     }
   }
 
   const toggleCamera = () => {
      if (localStreamRef.current) {
+        const isCurrentlyOff = isCameraOff;
         localStreamRef.current.getVideoTracks().forEach(track => {
-            track.enabled = !track.enabled;
+            track.enabled = isCurrentlyOff;
         });
-        setIsCameraOff(prev => !prev);
+        setIsCameraOff(!isCurrentlyOff);
     }
   }
   
