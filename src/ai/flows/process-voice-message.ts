@@ -1,3 +1,4 @@
+
 'use server';
 /**
  * @fileOverview A flow for processing voice messages.
@@ -17,6 +18,7 @@ const ProcessVoiceMessageInputSchema = z.object({
   audioDataUri: z.string().describe("The voice message audio as a data URI."),
   sourceLanguage: z.string().describe("The language of the original audio."),
   targetLanguage: z.string().describe("The language for the translated audio."),
+  gender: z.enum(['male', 'female', 'unspecified']).describe('The gender of the speaker for voice synthesis.'),
 });
 export type ProcessVoiceMessageInput = z.infer<typeof ProcessVoiceMessageInputSchema>;
 
@@ -65,17 +67,24 @@ const sttPrompt = ai.definePrompt({
 const ttsFlow = ai.defineFlow(
   {
     name: 'ttsFlow',
-    inputSchema: z.string(),
+    inputSchema: z.object({
+        text: z.string(),
+        gender: z.enum(['male', 'female', 'unspecified']),
+    }),
     outputSchema: z.string(),
   },
-  async (text) => {
+  async ({text, gender}) => {
+    // Choose voice based on gender
+    // Algenib is a male voice, Achernar is a female voice.
+    const voiceName = gender === 'female' ? 'Achernar' : 'Algenib';
+    
     const { media } = await ai.generate({
       model: googleAI.model('gemini-2.5-flash-preview-tts'),
       config: {
         responseModalities: ['AUDIO'],
         speechConfig: {
           voiceConfig: {
-            prebuiltVoiceConfig: { voiceName: 'Algenib' },
+            prebuiltVoiceConfig: { voiceName },
           },
         },
       },
@@ -125,7 +134,10 @@ export const processVoiceMessageFlow = ai.defineFlow(
     const translatedText = translationResult.output || '';
 
     // 3. Text-to-Speech
-    const translatedAudioUri = await ttsFlow(translatedText);
+    const translatedAudioUri = await ttsFlow({
+        text: translatedText,
+        gender: input.gender,
+    });
 
     return {
       transcript: transcript,

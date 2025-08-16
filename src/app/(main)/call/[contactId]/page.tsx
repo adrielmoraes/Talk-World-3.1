@@ -58,6 +58,7 @@ export default function CallPage() {
                         audioDataUri: base64Audio,
                         sourceLanguage: currentUser.languageFullName,
                         targetLanguage: contact.languageFullName,
+                        gender: currentUser.gender,
                     });
                     setLocalTranscript(result.transcript);
                     setTranslatedAudioUri(result.translatedAudioUri);

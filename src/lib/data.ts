@@ -5,6 +5,7 @@ export interface User {
   avatar: string;
   language: string; // e.g., 'en', 'es', 'pt-br'
   languageFullName: string; // e.g., 'English', 'Spanish', 'Portuguese'
+  gender: 'male' | 'female' | 'unspecified';
   rating?: number;
   reviews?: number;
 }
@@ -55,13 +56,13 @@ export interface StatusUpdate {
 
 
 export const users: User[] = [
-  { id: '1', name: 'You', avatar: 'https://placehold.co/100x100.png?text=You', language: 'en', languageFullName: 'English', rating: 4.8, reviews: 120 },
-  { id: '2', name: 'Alice', avatar: 'https://placehold.co/100x100.png', language: 'es', languageFullName: 'Spanish', rating: 4.5, reviews: 88 },
-  { id: '3', name: 'Bob', avatar: 'https://placehold.co/100x100.png', language: 'fr', languageFullName: 'French', rating: 4.9, reviews: 213 },
-  { id: '4', name: 'Charlie', avatar: 'https://placehold.co/100x100.png', language: 'de', languageFullName: 'German', rating: 4.2, reviews: 45 },
-  { id: '5', name: 'Diana', avatar: 'https://placehold.co/100x100.png', language: 'pt', languageFullName: 'Portuguese', rating: 5.0, reviews: 156 },
-  { id: '6', name: 'Test User 1', avatar: 'https://placehold.co/100x100.png', language: 'en', languageFullName: 'English', rating: 4.0, reviews: 10 },
-  { id: '7', name: 'Test User 2', avatar: 'https://placehold.co/100x100.png', language: 'es', languageFullName: 'Spanish', rating: 3.5, reviews: 5 },
+  { id: '1', name: 'You', avatar: 'https://placehold.co/100x100.png?text=You', language: 'en', languageFullName: 'English', gender: 'male', rating: 4.8, reviews: 120 },
+  { id: '2', name: 'Alice', avatar: 'https://placehold.co/100x100.png', language: 'es', languageFullName: 'Spanish', gender: 'female', rating: 4.5, reviews: 88 },
+  { id: '3', name: 'Bob', avatar: 'https://placehold.co/100x100.png', language: 'fr', languageFullName: 'French', gender: 'male', rating: 4.9, reviews: 213 },
+  { id: '4', name: 'Charlie', avatar: 'https://placehold.co/100x100.png', language: 'de', languageFullName: 'German', gender: 'unspecified', rating: 4.2, reviews: 45 },
+  { id: '5', name: 'Diana', avatar: 'https://placehold.co/100x100.png', language: 'pt', languageFullName: 'Portuguese', gender: 'female', rating: 5.0, reviews: 156 },
+  { id: '6', name: 'Test User 1', avatar: 'https://placehold.co/100x100.png', language: 'en', languageFullName: 'English', gender: 'male', rating: 4.0, reviews: 10 },
+  { id: '7', name: 'Test User 2', avatar: 'https://placehold.co/100x100.png', language: 'es', languageFullName: 'Spanish', gender: 'female', rating: 3.5, reviews: 5 },
 ];
 
 export const chats: Chat[] = [

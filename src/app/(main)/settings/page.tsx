@@ -7,12 +7,14 @@ import { useRouter } from 'next/navigation';
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { ChevronRight, User, Bell, Lock, HelpCircle, LogOut, Languages, KeyRound, Database } from 'lucide-react';
+import { ChevronRight, User, Bell, Lock, HelpCircle, LogOut, Languages, KeyRound, Database, Smile } from 'lucide-react';
 import Link from 'next/link';
 import { users } from '@/lib/data';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { Separator } from '@/components/ui/separator';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Label } from '@/components/ui/label';
 
 export default function SettingsPage() {
     const { user, logout } = useAuth();
@@ -21,6 +23,7 @@ export default function SettingsPage() {
     
     const mockUser = users.find(u => u.id === '1');
     const [language, setLanguage] = useState(mockUser?.language || 'en');
+    const [gender, setGender] = useState(mockUser?.gender || 'unspecified');
 
     const handleLogout = async () => {
         await logout();
@@ -33,6 +36,14 @@ export default function SettingsPage() {
         toast({
             title: 'Language Updated',
             description: `Your primary language is now ${selectedUser?.languageFullName}.`,
+        });
+    }
+
+    const handleGenderChange = (value: 'male' | 'female' | 'unspecified') => {
+        setGender(value);
+         toast({
+            title: 'Gender Updated',
+            description: `Your voice will now be synthesized based on your selection.`,
         });
     }
 
@@ -95,6 +106,28 @@ export default function SettingsPage() {
                                         <SelectItem value="pt">Português</SelectItem>
                                     </SelectContent>
                                 </Select>
+                            </div>
+                            
+                            <div className="flex items-start gap-5 p-4 rounded-lg transition-colors w-full">
+                                <Smile className="h-6 w-6 text-muted-foreground mt-1" />
+                                <div className="flex-1">
+                                    <h3 className="font-semibold text-base">Synthesized Voice Gender</h3>
+                                    <p className="text-sm text-muted-foreground">Choose the voice for translations.</p>
+                                </div>
+                                <RadioGroup value={gender} onValueChange={handleGenderChange} className="flex flex-col space-y-2">
+                                    <div className="flex items-center space-x-2">
+                                        <RadioGroupItem value="male" id="male" />
+                                        <Label htmlFor="male">Male</Label>
+                                    </div>
+                                    <div className="flex items-center space-x-2">
+                                        <RadioGroupItem value="female" id="female" />
+                                        <Label htmlFor="female">Female</Label>
+                                    </div>
+                                    <div className="flex items-center space-x-2">
+                                        <RadioGroupItem value="unspecified" id="unspecified" />
+                                        <Label htmlFor="unspecified">Unspecified</Label>
+                                    </div>
+                                </RadioGroup>
                             </div>
                             
                              <Separator className="my-2" />
