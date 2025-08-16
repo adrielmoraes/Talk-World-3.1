@@ -38,10 +38,10 @@ export default function SettingsPage() {
 
     const settingsItems = [
         { icon: KeyRound, label: 'Account', description: 'Security, profile information', href: '/profile' },
-        { icon: Lock, label: 'Privacy', description: 'Block contacts, manage data', href: '#' },
-        { icon: Bell, label: 'Notifications', description: 'Message, group & call tones', href: '#' },
-        { icon: Database, label: 'Storage and Data', description: 'Network usage, auto-download', href: '#' },
-        { icon: HelpCircle, label: 'Help', description: 'Help center, contact us, privacy policy', href: '#' },
+        { icon: Lock, label: 'Privacy', description: 'Block contacts, manage data', href: '/settings/privacy' },
+        { icon: Bell, label: 'Notifications', description: 'Message, group & call tones', href: '/settings/notifications' },
+        { icon: Database, label: 'Storage and Data', description: 'Network usage, auto-download', href: '/settings/storage' },
+        { icon: HelpCircle, label: 'Help', description: 'Help center, contact us, privacy policy', href: '/settings/help' },
     ];
 
     if (!user) {

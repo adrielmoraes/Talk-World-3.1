@@ -55,7 +55,12 @@ function MainLayoutContent({ children }: { children: ReactNode }) {
     if (pathname.startsWith('/chat')) return 'Talk World'
     if (pathname.startsWith('/contacts')) return 'Calls'
     if (pathname.startsWith('/world-marketing')) return 'World Marketing'
+    if (pathname.startsWith('/settings/privacy')) return 'Privacy'
+    if (pathname.startsWith('/settings/notifications')) return 'Notifications'
+    if (pathname.startsWith('/settings/storage')) return 'Storage and Data'
+    if (pathname.startsWith('/settings/help')) return 'Help'
     if (pathname.startsWith('/settings')) return 'Settings'
+    if (pathname.startsWith('/profile')) return 'Profile'
     return 'Talk World'
   }
 
