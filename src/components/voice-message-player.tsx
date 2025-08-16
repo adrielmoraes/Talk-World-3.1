@@ -2,7 +2,7 @@
 'use client'
 
 import React, { useRef, useState, useEffect } from 'react';
-import { Play, Pause } from 'lucide-react';
+import { Play, Pause, Mic } from 'lucide-react';
 import { Avatar, AvatarImage, AvatarFallback } from './ui/avatar';
 import { useAudioPlayer } from '@/hooks/use-audio-player';
 
@@ -60,27 +60,34 @@ const VoiceMessagePlayer: React.FC<VoiceMessagePlayerProps> = ({ audioUrl, userA
       >
         {isPlaying ? <Pause size={20} /> : <Play size={20} className="ml-0.5" />}
       </button>
-      <div className="flex-1 flex flex-col justify-center">
-        <div
-          ref={progressBarRef}
-          className="w-full h-1 bg-gray-300 rounded-full cursor-pointer"
-          onClick={handleProgressBarClick}
-        >
-          <div
-            className="h-full bg-primary rounded-full relative"
-            style={{ width: `${progress}%` }}
-          >
-            <div className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-1/2 w-3 h-3 bg-primary rounded-full" />
-          </div>
+      <div className="flex-1 flex items-center gap-2">
+         <div className="w-full">
+            <div
+              ref={progressBarRef}
+              className="w-full h-1 bg-gray-300 rounded-full cursor-pointer"
+              onClick={handleProgressBarClick}
+            >
+              <div
+                className="h-full bg-primary rounded-full relative"
+                style={{ width: `${progress}%` }}
+              >
+                <div className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-1/2 w-3 h-3 bg-primary rounded-full shadow" />
+              </div>
+            </div>
+            <div className="text-xs text-muted-foreground self-start mt-1 flex justify-between">
+              <span>{formatTime(currentTime)}</span>
+              <span>{formatTime(duration)}</span>
+            </div>
         </div>
-        <div className="text-xs text-muted-foreground self-end mt-1">
-          {formatTime(duration - currentTime)}
-        </div>
+         <Avatar className="h-10 w-10">
+            <AvatarImage src={userAvatar} />
+            <AvatarFallback>
+                <Mic className="w-4 h-4"/>
+            </AvatarFallback>
+        </Avatar>
       </div>
     </div>
   );
 };
 
 export default VoiceMessagePlayer;
-
-    

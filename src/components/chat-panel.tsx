@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils'
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar'
 import { Button } from './ui/button'
 import { Textarea } from './ui/textarea'
-import { Paperclip, Send, Languages, Sparkles, Loader2, Info, MoreHorizontal, Copy, Trash2, CornerUpRight, ArrowRight, X, RefreshCw, Mic, Square, Trash } from 'lucide-react'
+import { Paperclip, Send, Languages, Sparkles, Loader2, Info, MoreHorizontal, Copy, Trash2, CornerUpRight, ArrowRight, X, RefreshCw, Mic, Square, Trash, Camera, CheckCheck } from 'lucide-react'
 import { suggestTranslation } from '@/ai/flows/real-time-translation-suggestions'
 import { processVoiceMessage } from '@/ai/flows/process-voice-message'
 import { useToast } from '@/hooks/use-toast'
@@ -306,7 +306,7 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
 
   return (
     <div className="flex flex-col h-full bg-[#E5DDD5]">
-      <header className="flex items-center p-3 border-b border-gray-300 bg-[#EDEDED]">
+      <header className="flex items-center p-3 border-b border-gray-300 bg-[#F0F4F8] shadow-sm">
         <Avatar>
           <AvatarImage src={otherUser.avatar} />
           <AvatarFallback>{otherUser.name.charAt(0)}</AvatarFallback>
@@ -325,7 +325,7 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
           {Object.entries(groupedMessages).map(([date, dateMessages]) => (
             <div key={date}>
               <div className="flex justify-center my-2">
-                 <span className="px-2 py-1 text-xs text-white bg-[#b3d7d3] rounded-md">{date}</span>
+                 <span className="px-2 py-1 text-xs text-white bg-blue-300/70 rounded-md shadow">{date}</span>
               </div>
               <div className="space-y-2">
                 {dateMessages.map((message) => {
@@ -345,14 +345,21 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
                               <p className="text-xs opacity-80 truncate">{message.replyTo.text}</p>
                             </div>
                            )}
+                           
                            {message.isVoiceMessage && message.audioUrl ? (
                              <VoiceMessagePlayer audioUrl={message.audioUrl} userAvatar={sender?.avatar}/>
                            ) : (
-                            <p className="text-sm text-gray-800">{getMessageText(message)}</p>
+                             <div className="flex items-end gap-2">
+                               <p className="text-sm text-gray-800 flex-1">{getMessageText(message)}</p>
+                               <div className="flex items-center gap-1 self-end">
+                                  <p className={cn("text-[10px]", isCurrentUser ? "text-green-900/70" : "text-muted-foreground")}>
+                                      {message.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                  </p>
+                                  {isCurrentUser && <CheckCheck className="w-4 h-4 text-blue-500" />}
+                               </div>
+                            </div>
                            )}
-                          <p className={cn("text-xs text-right mt-1", isCurrentUser ? "text-green-900/70" : "text-muted-foreground")}>
-                            {message.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                          </p>
+
                         </div>
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
@@ -400,7 +407,7 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
         </div>
       </ScrollArea>
       
-      <div className="p-2 border-t bg-[#F0F0F0]">
+      <div className="p-2 border-t bg-[#F0F4F8]">
          {replyingTo && (
             <div className="p-2 mb-2 bg-muted rounded-md flex justify-between items-center">
               <div>
@@ -412,57 +419,69 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
               </Button>
             </div>
          )}
-        <div className="flex items-center gap-2">
-          {isRecording ? (
-             <div className="flex items-center justify-between w-full bg-white rounded-full p-2">
-                <Button variant="ghost" size="icon" onClick={handleStopRecording} className="text-destructive">
-                    <Trash className="h-5 w-5" />
-                </Button>
-                <div className="flex items-center gap-2 text-destructive font-mono">
-                    <span className="relative flex h-3 w-3">
-                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-destructive opacity-75"></span>
-                        <span className="relative inline-flex rounded-full h-3 w-3 bg-destructive"></span>
-                    </span>
-                    <span>{new Date(recordingTime * 1000).toISOString().substr(14, 5)}</span>
+        <div className="flex items-end gap-2">
+            {isRecording ? (
+                <div className="flex items-center justify-between w-full bg-white rounded-full p-2 shadow-sm">
+                    <Button variant="ghost" size="icon" onClick={handleStopRecording} className="text-destructive">
+                        <Trash className="h-5 w-5" />
+                    </Button>
+                    <div className="flex items-center gap-2 text-destructive font-mono">
+                        <span className="relative flex h-3 w-3">
+                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-destructive opacity-75"></span>
+                            <span className="relative inline-flex rounded-full h-3 w-3 bg-destructive"></span>
+                        </span>
+                        <span>{new Date(recordingTime * 1000).toISOString().substr(14, 5)}</span>
+                    </div>
+                    <Button size="icon" onClick={handleStopRecording} disabled={isSending} className="bg-primary rounded-full w-12 h-12">
+                        {isSending ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}
+                    </Button>
                 </div>
-                <Button size="icon" onClick={handleStopRecording} disabled={isSending} className="bg-primary rounded-full w-12 h-12">
-                  {isSending ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}
-                </Button>
-             </div>
-          ) : (
-            <>
-              <div className="flex-1 relative">
-                <Textarea
-                  placeholder="Type a message"
-                  value={input}
-                  onChange={(e) => setInput(e.target.value)}
-                  rows={1}
-                  className="pr-12 min-h-0 resize-none rounded-full py-3 px-5"
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !e.shiftKey) {
-                      e.preventDefault();
-                      handleSend();
-                    }
-                  }}
-                  disabled={isSending}
-                  ref={input => input && replyingTo && input.focus()}
-                />
-              </div>
-              {input.length === 0 ? (
-                <Button variant="ghost" size="icon" onClick={handleStartRecording} className="bg-primary text-primary-foreground rounded-full w-12 h-12">
-                    <Mic className="h-5 w-5" />
-                </Button>
-              ) : (
-                <Button size="icon" onClick={handleSend} disabled={!input.trim() || isSending} className="bg-primary text-primary-foreground rounded-full w-12 h-12">
-                  {isSending ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}
-                </Button>
-              )}
-            </>
-          )}
+            ) : (
+                <>
+                    <div className="flex-1 relative flex items-center">
+                        <Textarea
+                            placeholder="Message"
+                            value={input}
+                            onChange={(e) => setInput(e.target.value)}
+                            onKeyDown={(e) => {
+                                if (e.key === 'Enter' && !e.shiftKey) {
+                                    e.preventDefault();
+                                    handleSend();
+                                }
+                            }}
+                            disabled={isSending}
+                            ref={input => input && replyingTo && input.focus()}
+                            rows={1}
+                            className="w-full bg-white rounded-full py-3 px-5 pr-20 min-h-0 resize-none shadow-sm"
+                        />
+                         <div className="absolute right-3 flex items-center gap-1">
+                             <Button variant="ghost" size="icon" className="w-8 h-8 rounded-full">
+                                 <Paperclip className="w-5 h-5 text-muted-foreground" />
+                             </Button>
+                              <Button variant="ghost" size="icon" className="w-8 h-8 rounded-full">
+                                 <Camera className="w-5 h-5 text-muted-foreground" />
+                             </Button>
+                         </div>
+                    </div>
+
+                    <Button 
+                        size="icon" 
+                        disabled={isSending}
+                        onClick={input.trim() ? handleSend : handleStartRecording} 
+                        className="bg-primary text-primary-foreground rounded-full w-12 h-12 flex-shrink-0 shadow-lg"
+                    >
+                        {isSending ? (
+                            <Loader2 className="h-5 w-5 animate-spin" />
+                        ) : input.trim() ? (
+                            <Send className="h-5 w-5" />
+                        ) : (
+                            <Mic className="h-5 w-5" />
+                        )}
+                    </Button>
+                </>
+            )}
         </div>
       </div>
     </div>
   )
 }
-
-    
