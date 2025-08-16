@@ -12,11 +12,11 @@ import ChatPanel from '@/components/chat-panel'
 import { useAuth } from '@/hooks/use-auth'
 import { Separator } from '@/components/ui/separator'
 
-export default function ChatPage() {
+// This component will now primarily be for mobile view, acting as a chat list.
+// The layout with the ChatPanel will be handled by the new [chatId] page for larger screens.
+export default function ChatListPage() {
   const { userId } = useAuth()
 
-  // In a real app, you would have a selected chat. For the list view, we'll just show all.
-  // This component will likely be split into a list and a detail view later.
   const userChats = chats.filter(chat => chat.users.includes(userId || ''))
 
   return (
@@ -33,7 +33,7 @@ export default function ChatPage() {
               return (
                  <li key={chat.id}>
                     <Link
-                      href={`/chat`} // In a real app, this would be /chat/${chat.id}
+                      href={`/chat/${chat.id}`}
                       className='flex items-center gap-4 p-2 rounded-lg hover:bg-accent'
                     >
                       <Avatar className="h-12 w-12">
