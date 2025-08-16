@@ -1,46 +1,56 @@
 
+'use client';
+
 import { users } from '@/lib/data';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { MessageSquare, Phone, Video } from 'lucide-react';
 import Link from 'next/link';
+import { Separator } from '@/components/ui/separator';
 
 export default function ContactsPage() {
   return (
     <div className="p-4 sm:p-6">
       <Card>
         <CardHeader>
-          <CardTitle>All Contacts</CardTitle>
+          <CardTitle>My Contacts</CardTitle>
+          <CardDescription>
+            Start a conversation or a call with your contacts.
+          </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {users.map(user => (
-              <Card key={user.id} className="p-4">
-                <div className="flex flex-col items-center gap-4 text-center">
-                  <Avatar className="h-20 w-20">
+          <div className="space-y-4">
+            {users.filter(u => u.id !== '1').map((user, index) => (
+              <div key={user.id}>
+                <div className="flex items-center gap-4 py-2">
+                  <Avatar className="h-12 w-12">
                     <AvatarImage src={user.avatar} alt={user.name} />
                     <AvatarFallback>{user.name.substring(0, 2)}</AvatarFallback>
                   </Avatar>
                   <div className="flex-1">
-                    <h3 className="font-semibold">{user.name}</h3>
-                    <p className="text-sm text-muted-foreground">Online</p>
+                    <h3 className="font-semibold text-lg">{user.name}</h3>
+                    <p className="text-sm text-muted-foreground">Available</p>
                   </div>
-                  <div className="flex gap-2 mt-2">
-                    <Button asChild variant="outline" size="icon">
+                  <div className="flex gap-2">
+                     <Button asChild variant="outline" size="icon" className="h-10 w-10">
                       <Link href="/chat">
-                        <MessageSquare className="h-4 w-4" />
+                        <MessageSquare className="h-5 w-5" />
+                        <span className="sr-only">Chat</span>
                       </Link>
                     </Button>
-                    <Button variant="outline" size="icon">
-                      <Phone className="h-4 w-4" />
+                    <Button variant="outline" size="icon" className="h-10 w-10">
+                      <Phone className="h-5 w-5" />
+                       <span className="sr-only">Voice Call</span>
                     </Button>
-                    <Button variant="outline" size="icon">
-                      <Video className="h-4 w-4" />
+                    <Button variant="outline" size="icon" className="h-10 w-10">
+                      <Video className="h-5 w-5" />
+                       <span className="sr-only">Video Call</span>
                     </Button>
                   </div>
                 </div>
-              </Card>
+                {index < users.length - 2 && <Separator />}
+              </div>
             ))}
           </div>
         </CardContent>
