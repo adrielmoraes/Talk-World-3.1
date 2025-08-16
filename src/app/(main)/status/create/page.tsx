@@ -1,6 +1,7 @@
 
 'use client';
 
+import * as React from 'react';
 import { useState, useRef, ChangeEvent, useEffect } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { X, Type, Send, UploadCloud, Palette, CaseSensitive, Trash2, Edit, Camera, ZoomIn, ZoomOut, AlertTriangle } from 'lucide-react';
@@ -560,5 +561,3 @@ export default function CreateStatusPage() {
         </React.Suspense>
     )
 }
-
-    
