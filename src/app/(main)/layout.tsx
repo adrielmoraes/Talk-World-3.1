@@ -14,6 +14,7 @@ import {
   MoreVertical,
   Phone,
   PhoneCall,
+  Video,
 } from 'lucide-react'
 
 import { AuthProvider, useAuth } from '@/hooks/use-auth'
@@ -34,7 +35,11 @@ function MainLayoutContent({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth()
 
   // Don't render layout for full-screen pages like status creation or calls
-  if (pathname.startsWith('/status/create') || pathname.startsWith('/call/')) {
+  const isFullScreenPage = pathname.startsWith('/status/create') || 
+                           pathname.startsWith('/call/') || 
+                           pathname.startsWith('/video-call/');
+                           
+  if (isFullScreenPage) {
     return <>{children}</>;
   }
 
