@@ -17,6 +17,7 @@ import { Loader2, Camera } from "lucide-react";
 import { auth, storage } from "@/lib/firebase";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { updateProfile } from "firebase/auth";
+import { users } from "@/lib/data";
 
 const profileSetupSchema = z.object({
   name: z.string().min(2, { message: "Name must be at least 2 characters." }),
@@ -79,10 +80,16 @@ export default function ProfileSetupPage() {
         photoURL: avatarUrl
       });
       
-      // Update user data in Firestore
+      const defaultLanguageUser = users.find(u => u.language === 'en');
+
+      // Update user data in Firestore, ensuring all required fields are present
       await updateUserData({
+        id: userId, // Ensure the ID is being set
         name: data.name,
         avatar: avatarUrl,
+        language: defaultLanguageUser?.language || 'en',
+        languageFullName: defaultLanguageUser?.languageFullName || 'English',
+        gender: defaultLanguageUser?.gender || 'unspecified',
       });
 
       toast({
