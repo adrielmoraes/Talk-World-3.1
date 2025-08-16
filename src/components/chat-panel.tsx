@@ -8,14 +8,14 @@ import { cn } from '@/lib/utils'
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar'
 import { Button } from './ui/button'
 import { Textarea } from './ui/textarea'
-import { Paperclip, Send, Languages, Sparkles, Loader2, Info, MoreHorizontal, Copy, Trash2, CornerUpRight, ArrowRight, X, RefreshCw, Mic, Square, Trash, Camera, CheckCheck } from 'lucide-react'
+import { Paperclip, Send, Languages, Sparkles, Loader2, Info, MoreHorizontal, Copy, Trash2, CornerUpRight, ArrowRight, X, RefreshCw, Mic, Square, Trash, Camera, Check, CheckCheck } from 'lucide-react'
 import { suggestTranslation } from '@/ai/flows/real-time-translation-suggestions'
 import { processVoiceMessage } from '@/ai/flows/process-voice-message'
 import { useToast } from '@/hooks/use-toast'
 import { ScrollArea } from './ui/scroll-area'
 import { Separator } from './ui/separator'
 import { db } from '@/lib/firebase'
-import { collection, addDoc, query, orderBy, onSnapshot, Timestamp, doc, deleteDoc, serverTimestamp } from 'firebase/firestore'
+import { collection, addDoc, query, orderBy, onSnapshot, Timestamp, doc, deleteDoc, serverTimestamp, updateDoc, where, getDocs, writeBatch } from 'firebase/firestore'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from './ui/tooltip'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu'
 import { useAuth } from '@/hooks/use-auth'
@@ -38,6 +38,19 @@ function formatDate(date: Date) {
     return 'Yesterday';
   }
   return date.toLocaleDateString();
+}
+
+function MessageStatus({ status }: { status: Message['status'] }) {
+  if (status === 'sent') {
+    return <Check className="w-4 h-4 text-muted-foreground" />;
+  }
+  if (status === 'delivered') {
+    return <CheckCheck className="w-4 h-4 text-muted-foreground" />;
+  }
+  if (status === 'read') {
+    return <CheckCheck className="w-4 h-4 text-blue-500" />;
+  }
+  return null;
 }
 
 export default function ChatPanel({ chat }: ChatPanelProps) {
@@ -77,6 +90,7 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
           replyTo: data.replyTo,
           audioUrl: data.audioUrl,
           isVoiceMessage: data.isVoiceMessage,
+          status: data.status,
         });
       });
       setMessages(newMessages.filter(m => m.timestamp)); // Filter out messages without a timestamp
@@ -84,6 +98,27 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
 
     return () => unsubscribe();
   }, [chat.id]);
+  
+  useEffect(() => {
+    const markMessagesAsRead = async () => {
+      if (!currentUserId || !chat.id) return;
+
+      const messagesRef = collection(db, `chats/${chat.id}/messages`);
+      const q = query(messagesRef, where('senderId', '!=', currentUserId), where('status', '!=', 'read'));
+      
+      const querySnapshot = await getDocs(q);
+      if (querySnapshot.empty) return;
+      
+      const batch = writeBatch(db);
+      querySnapshot.forEach(doc => {
+        batch.update(doc.ref, { status: 'read' });
+      });
+
+      await batch.commit();
+    };
+
+    markMessagesAsRead();
+  }, [messages, chat.id, currentUserId]);
 
   useEffect(() => {
     if (scrollAreaRef.current) {
@@ -155,6 +190,7 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
           timestamp: serverTimestamp(),
           isVoiceMessage: true,
           audioUrl: audioUrlToSend,
+          status: 'sent',
         };
         await addDoc(collection(db, `chats/${chat.id}/messages`), newMessage);
 
@@ -212,6 +248,7 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
         translations: {
           [otherUser.language]: translatedText,
         },
+        status: 'sent',
         ...(replyInfo && { replyTo: replyInfo })
       }
       
@@ -355,7 +392,7 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
                                   <p className={cn("text-[10px]", isCurrentUser ? "text-green-900/70" : "text-muted-foreground")}>
                                       {message.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                                   </p>
-                                  {isCurrentUser && <CheckCheck className="w-4 h-4 text-blue-500" />}
+                                  {isCurrentUser && <MessageStatus status={message.status} />}
                                </div>
                             </div>
                            )}

@@ -14,6 +14,7 @@ export interface Message {
   senderId: string;
   text: string;
   timestamp: Date;
+  status?: 'sent' | 'delivered' | 'read';
   translations?: Record<string, string>;
   replyTo?: {
     messageId: string;
@@ -66,38 +67,38 @@ export const chats: Chat[] = [
     id: '1',
     users: ['1', '2'],
     messages: [
-      { id: '1', senderId: '2', text: "Hey! How's it going?", timestamp: new Date(new Date().setDate(new Date().getDate() -1)) },
-      { id: '2', senderId: '1', text: "Pretty good! Just working on the new project. You?", timestamp: new Date() },
-      { id: '3', senderId: '2', text: "Same here. It's coming along nicely.", timestamp: new Date() },
+      { id: '1', senderId: '2', text: "Hey! How's it going?", timestamp: new Date(new Date().setDate(new Date().getDate() -1)), status: 'read' },
+      { id: '2', senderId: '1', text: "Pretty good! Just working on the new project. You?", timestamp: new Date(), status: 'read' },
+      { id: '3', senderId: '2', text: "Same here. It's coming along nicely.", timestamp: new Date(), status: 'read' },
     ],
   },
   {
     id: '2',
     users: ['1', '3'],
     messages: [
-      { id: '1', senderId: '3', text: 'Did you see the latest designs?', timestamp: new Date() },
-      { id: '2', senderId: '1', text: 'Yes, they look amazing!', timestamp: new Date() },
+      { id: '1', senderId: '3', text: 'Did you see the latest designs?', timestamp: new Date(), status: 'read' },
+      { id: '2', senderId: '1', text: 'Yes, they look amazing!', timestamp: new Date(), status: 'read' },
     ],
   },
   {
     id: '3',
     users: ['1', '4'],
     messages: [
-      { id: '1', senderId: '4', text: 'Lunch today?', timestamp: new Date() },
+      { id: '1', senderId: '4', text: 'Lunch today?', timestamp: new Date(), status: 'read' },
     ],
   },
    {
     id: '4',
     users: ['1', '6'],
     messages: [
-      { id: 'msg1_chat4', senderId: '6', text: 'This is a test message from Test User 1.', timestamp: new Date() },
+      { id: 'msg1_chat4', senderId: '6', text: 'This is a test message from Test User 1.', timestamp: new Date(), status: 'read' },
     ],
   },
   {
     id: '5',
     users: ['1', '7'],
     messages: [
-      { id: 'msg1_chat5', senderId: '7', text: 'Another test message from Test User 2.', timestamp: new Date() },
+      { id: 'msg1_chat5', senderId: '7', text: 'Another test message from Test User 2.', timestamp: new Date(), status: 'read' },
     ],
   },
 ];
