@@ -7,18 +7,18 @@ import { useRouter } from 'next/navigation';
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { ChevronRight, User, Bell, Lock, HelpCircle, LogOut, Languages } from 'lucide-react';
+import { ChevronRight, User, Bell, Lock, HelpCircle, LogOut, Languages, KeyRound, Database } from 'lucide-react';
 import Link from 'next/link';
 import { users } from '@/lib/data';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
+import { Separator } from '@/components/ui/separator';
 
 export default function SettingsPage() {
     const { user, logout } = useAuth();
     const router = useRouter();
     const { toast } = useToast();
     
-    // In a real app, this would be fetched from the user's profile in the DB.
     const mockUser = users.find(u => u.id === '1');
     const [language, setLanguage] = useState(mockUser?.language || 'en');
 
@@ -34,13 +34,13 @@ export default function SettingsPage() {
             title: 'Language Updated',
             description: `Your primary language is now ${selectedUser?.languageFullName}.`,
         });
-        // Here you would typically update the user's profile in the database.
     }
 
     const settingsItems = [
-        { icon: User, label: 'Account', description: 'Privacy, security, change number', href: '/profile' },
+        { icon: KeyRound, label: 'Account', description: 'Security, profile information', href: '/profile' },
+        { icon: Lock, label: 'Privacy', description: 'Block contacts, manage data', href: '#' },
         { icon: Bell, label: 'Notifications', description: 'Message, group & call tones', href: '#' },
-        { icon: Lock, label: 'Privacy', description: 'Block contacts, disappearing messages', href: '#' },
+        { icon: Database, label: 'Storage and Data', description: 'Network usage, auto-download', href: '#' },
         { icon: HelpCircle, label: 'Help', description: 'Help center, contact us, privacy policy', href: '#' },
     ];
 
@@ -49,62 +49,64 @@ export default function SettingsPage() {
     }
 
     return (
-        <div className="p-4 sm:p-6 bg-muted/30 min-h-full">
-            <Card className="max-w-3xl mx-auto">
-                <CardHeader>
-                    <Link href="/profile" className="flex items-center gap-4 p-2 -m-2 rounded-lg hover:bg-accent">
-                        <Avatar className="h-16 w-16">
-                             <AvatarImage src={user.photoURL || "https://placehold.co/100x100.png"} alt="User avatar" data-ai-hint="male avatar" />
-                            <AvatarFallback>{user.displayName ? user.displayName.substring(0, 2).toUpperCase() : 'U'}</AvatarFallback>
-                        </Avatar>
-                        <div>
-                            <CardTitle className="text-2xl">{user.displayName || 'User'}</CardTitle>
-                            <CardDescription>{user.phoneNumber || 'No phone number'}</CardDescription>
-                        </div>
-                    </Link>
-                </CardHeader>
-                <CardContent>
-                    <div className="space-y-2">
-                        {settingsItems.map((item, index) => (
-                             <Link key={index} href={item.href} className="flex items-center gap-4 p-3 rounded-lg hover:bg-accent transition-colors">
-                                <item.icon className="h-6 w-6 text-muted-foreground" />
-                                <div className="flex-1">
-                                    <h3 className="font-semibold">{item.label}</h3>
-                                    <p className="text-sm text-muted-foreground">{item.description}</p>
-                                </div>
-                                <ChevronRight className="h-5 w-5 text-muted-foreground" />
-                            </Link>
-                        ))}
-                        
-                         <div className="flex items-center gap-4 p-3 rounded-lg transition-colors">
-                            <Languages className="h-6 w-6 text-muted-foreground" />
-                            <div className="flex-1">
-                                <h3 className="font-semibold">App Language</h3>
-                                <p className="text-sm text-muted-foreground">Choose your primary language</p>
+        <div className="bg-muted/30 min-h-full">
+            <div className="max-w-3xl mx-auto bg-background">
+                <Card className="shadow-none rounded-none">
+                    <CardHeader>
+                        <Link href="/profile" className="flex items-center gap-4 p-2 -m-2 rounded-lg hover:bg-accent">
+                            <Avatar className="h-16 w-16">
+                                 <AvatarImage src={user.photoURL || "https://placehold.co/100x100.png"} alt="User avatar" data-ai-hint="male avatar" />
+                                <AvatarFallback>{user.displayName ? user.displayName.substring(0, 2).toUpperCase() : 'U'}</AvatarFallback>
+                            </Avatar>
+                            <div>
+                                <CardTitle className="text-2xl">{user.displayName || 'User'}</CardTitle>
+                                <CardDescription>{user.email || 'user@example.com'}</CardDescription>
                             </div>
-                            <Select value={language} onValueChange={handleLanguageChange}>
-                                <SelectTrigger className="w-[150px]">
-                                    <SelectValue placeholder="Select language" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="en">English</SelectItem>
-                                    <SelectItem value="es">Español</SelectItem>
-                                    <SelectItem value="fr">Français</SelectItem>
-                                    <SelectItem value="de">Deutsch</SelectItem>
-                                    <SelectItem value="pt">Português</SelectItem>
-                                </SelectContent>
-                            </Select>
-                        </div>
-                        
-                         <div className="pt-4">
-                           <Button variant="destructive" className="w-full justify-start gap-4 p-6" onClick={handleLogout}>
-                                <LogOut className="h-6 w-6" />
-                                <span className='text-lg'>Logout</span>
+                        </Link>
+                    </CardHeader>
+                    <CardContent className="pt-2">
+                        <div className="flex flex-col">
+                            {settingsItems.map((item, index) => (
+                                 <Link key={index} href={item.href} className="flex items-center gap-5 p-4 rounded-lg hover:bg-accent transition-colors w-full">
+                                    <item.icon className="h-6 w-6 text-muted-foreground" />
+                                    <div className="flex-1">
+                                        <h3 className="font-semibold text-base">{item.label}</h3>
+                                        <p className="text-sm text-muted-foreground">{item.description}</p>
+                                    </div>
+                                    <ChevronRight className="h-5 w-5 text-muted-foreground/50" />
+                                </Link>
+                            ))}
+                            
+                             <div className="flex items-center gap-5 p-4 rounded-lg transition-colors w-full">
+                                <Languages className="h-6 w-6 text-muted-foreground" />
+                                <div className="flex-1">
+                                    <h3 className="font-semibold text-base">App Language</h3>
+                                    <p className="text-sm text-muted-foreground">Choose your primary language</p>
+                                </div>
+                                <Select value={language} onValueChange={handleLanguageChange}>
+                                    <SelectTrigger className="w-[150px] border-0 bg-muted/50">
+                                        <SelectValue placeholder="Select language" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="en">English</SelectItem>
+                                        <SelectItem value="es">Español</SelectItem>
+                                        <SelectItem value="fr">Français</SelectItem>
+                                        <SelectItem value="de">Deutsch</SelectItem>
+                                        <SelectItem value="pt">Português</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                            
+                             <Separator className="my-2" />
+                            
+                             <Button variant="ghost" className="w-full justify-start gap-5 p-4 text-base h-auto" onClick={handleLogout}>
+                                <LogOut className="h-6 w-6 text-destructive" />
+                                <span className='text-destructive'>Logout</span>
                             </Button>
                         </div>
-                    </div>
-                </CardContent>
-            </Card>
+                    </CardContent>
+                </Card>
+            </div>
         </div>
     );
 }
