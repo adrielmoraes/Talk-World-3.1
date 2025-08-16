@@ -55,6 +55,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             language: 'en',
             languageFullName: 'English',
             gender: 'unspecified',
+            age: undefined,
           };
           try {
             await setDoc(userDocRef, newUserProfile);

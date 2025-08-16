@@ -11,19 +11,29 @@ import { z } from "zod";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Loader2, Camera } from "lucide-react";
 import { auth, storage } from "@/lib/firebase";
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { updateProfile } from "firebase/auth";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { users as mockUsers } from "@/lib/data";
 
 const profileSetupSchema = z.object({
   name: z.string().min(2, { message: "Name must be at least 2 characters." }),
   avatarFile: z.any().optional(),
+  language: z.string({ required_error: "Please select your primary language." }),
+  gender: z.enum(['male', 'female', 'unspecified'], { required_error: "Please select a gender."}),
+  age: z.coerce.number().min(13, { message: "You must be at least 13 years old."}).max(120, { message: "Please enter a valid age."}),
 });
 
 type ProfileSetupValues = z.infer<typeof profileSetupSchema>;
+
+const languageOptions = mockUsers.map(u => ({ value: u.language, label: u.languageFullName }))
+  .filter((value, index, self) => self.findIndex(t => t.value === value.value) === index);
+
 
 export default function ProfileSetupPage() {
   const { user, userId, userData, updateUserData } = useAuth();
@@ -37,6 +47,7 @@ export default function ProfileSetupPage() {
     resolver: zodResolver(profileSetupSchema),
     defaultValues: {
       name: user?.displayName || "",
+      gender: "unspecified",
     },
   });
 
@@ -79,10 +90,17 @@ export default function ProfileSetupPage() {
         photoURL: avatarUrl
       });
       
+      const selectedLanguage = languageOptions.find(lang => lang.value === data.language);
+
       // Then update user data in Firestore
       await updateUserData({
+        id: userId,
         name: data.name,
         avatar: avatarUrl,
+        language: data.language,
+        languageFullName: selectedLanguage?.label || 'English',
+        gender: data.gender,
+        age: data.age,
       });
 
       toast({
@@ -102,25 +120,25 @@ export default function ProfileSetupPage() {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-muted/40 p-4">
-      <Card className="w-full max-w-md shadow-lg rounded-2xl">
+      <Card className="w-full max-w-lg shadow-lg rounded-2xl">
         <CardHeader className="text-center">
           <CardTitle className="text-3xl font-bold">Set Up Your Profile</CardTitle>
           <CardDescription>
-            Choose your display name and profile picture.
+            Choose your display name, avatar, and a few more details.
           </CardDescription>
         </CardHeader>
         <CardContent>
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
               <div className="flex justify-center">
                 <div className="relative cursor-pointer" onClick={handleAvatarClick}>
-                  <Avatar className="h-32 w-32 border-4 border-muted">
+                  <Avatar className="h-24 w-24 border-4 border-muted">
                     <AvatarImage src={avatarPreview || user?.photoURL || undefined} alt="Avatar" />
-                    <AvatarFallback className="text-4xl">
-                      {form.watch("name")?.charAt(0).toUpperCase() || <Camera className="h-12 w-12 text-muted-foreground"/>}
+                    <AvatarFallback className="text-3xl">
+                      {form.watch("name")?.charAt(0).toUpperCase() || <Camera className="h-10 w-10 text-muted-foreground"/>}
                     </AvatarFallback>
                   </Avatar>
-                  <div className="absolute bottom-1 right-1 bg-primary text-primary-foreground p-2 rounded-full">
+                  <div className="absolute bottom-0 right-0 bg-primary text-primary-foreground p-1.5 rounded-full">
                     <Camera className="h-4 w-4" />
                   </div>
                 </div>
@@ -158,7 +176,79 @@ export default function ProfileSetupPage() {
                 )}
               />
 
-              <Button type="submit" className="w-full text-lg h-12" disabled={isLoading}>
+              <FormField
+                control={form.control}
+                name="language"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Primary Language</FormLabel>
+                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select your language" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {languageOptions.map(lang => (
+                          <SelectItem key={lang.value} value={lang.value}>{lang.label}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormDescription>
+                      This helps us with real-time translation.
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <div className="grid grid-cols-2 gap-4">
+                <FormField
+                  control={form.control}
+                  name="age"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Age</FormLabel>
+                      <FormControl>
+                        <Input type="number" placeholder="e.g., 25" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="gender"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Gender for Voice</FormLabel>
+                      <FormControl>
+                        <RadioGroup
+                          onValueChange={field.onChange}
+                          defaultValue={field.value}
+                          className="flex items-center space-x-4 pt-2"
+                        >
+                          <FormItem className="flex items-center space-x-2 space-y-0">
+                            <FormControl>
+                              <RadioGroupItem value="male" />
+                            </FormControl>
+                            <FormLabel className="font-normal">Male</FormLabel>
+                          </FormItem>
+                          <FormItem className="flex items-center space-x-2 space-y-0">
+                            <FormControl>
+                              <RadioGroupItem value="female" />
+                            </FormControl>
+                            <FormLabel className="font-normal">Female</FormLabel>
+                          </FormItem>
+                        </RadioGroup>
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+
+              <Button type="submit" className="w-full text-lg h-12 mt-6" disabled={isLoading}>
                 {isLoading ? (
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                 ) : (
