@@ -3,12 +3,23 @@
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import Image from 'next/image';
-import { X, ChevronLeft, ChevronRight, Play, Pause, Volume2, VolumeX, Send } from 'lucide-react';
+import { X, ChevronLeft, ChevronRight, Play, Pause, Volume2, VolumeX, Send, Heart, Share2, MessageSquare, Repeat } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
 import type { StatusUpdate as StatusDataType, User } from '@/lib/data';
 import { Input } from './ui/input';
 import { Button } from './ui/button';
 import { useToast } from '@/hooks/use-toast';
+import { cn } from '@/lib/utils';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+  DialogClose,
+} from "@/components/ui/dialog"
+import { Separator } from './ui/separator';
 
 
 interface StatusUpdate extends Omit<StatusDataType, 'timestamp'> {
@@ -56,6 +67,7 @@ const StatusViewer: React.FC<StatusViewerProps> = ({
   const [isPaused, setIsPaused] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const [replyText, setReplyText] = useState('');
+  const [isLiked, setIsLiked] = useState(false);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const photoTimerRef = useRef<NodeJS.Timeout | null>(null);
@@ -93,7 +105,7 @@ const StatusViewer: React.FC<StatusViewerProps> = ({
   
   const goToPrevStatus = useCallback(() => {
     if (currentStatusIndex > 0) {
-        setCurrentStatusIndex(prev => prev - 1);
+        setCurrentStatusIndex(prev => prev + 1);
     } else {
         goToPrevGroup();
     }
@@ -123,6 +135,7 @@ const StatusViewer: React.FC<StatusViewerProps> = ({
     if (!activeStatus || isPaused) return;
 
     setProgress(0);
+    setIsLiked(false);
     if (photoTimerRef.current) clearTimeout(photoTimerRef.current);
     if (progressTimerRef.current) clearInterval(progressTimerRef.current);
     if (videoRef.current) {
@@ -176,11 +189,38 @@ const StatusViewer: React.FC<StatusViewerProps> = ({
     if (!replyText.trim()) return;
     // In a real app, this would send a message to the user's chat
     toast({
-        title: 'Reply Sent!',
-        description: `Your reply to ${activeGroup.user.name} has been sent.`,
+        title: 'Comment Sent!',
+        description: `Your comment to ${activeGroup.user.name} has been sent.`,
     });
     setReplyText('');
   }
+
+  const handleLike = () => {
+    setIsLiked(!isLiked);
+    if (!isLiked) {
+      toast({
+        title: 'Liked!',
+        description: `You liked ${activeGroup.user.name}'s status.`,
+      });
+    }
+  }
+  
+  const handleShareToChat = () => {
+    // In a real app, this would open a contact picker
+    toast({
+        title: "Shared to Chat!",
+        description: `Status shared successfully (simulation).`
+    });
+  };
+
+  const handleRepost = () => {
+    // In a real app, this would navigate to the status creation page with the media pre-filled
+    toast({
+        title: "Reposted!",
+        description: `You've reposted ${activeGroup.user.name}'s status (simulation).`
+    });
+  };
+
 
   if (!activeGroup || !activeStatus) {
     return null;
@@ -258,18 +298,18 @@ const StatusViewer: React.FC<StatusViewerProps> = ({
           )}
 
           {activeStatus.caption && !replyText && (
-             <div className="absolute bottom-20 left-4 right-4 p-2 bg-black/50 rounded-lg text-center pointer-events-none">
+             <div className="absolute bottom-24 left-4 right-4 p-2 bg-black/50 rounded-lg text-center pointer-events-none">
                 <p className="text-white text-base">{activeStatus.caption}</p>
              </div>
           )}
         </div>
 
-        {/* Reply Bar */}
+        {/* Reply Bar & Actions */}
         <div className="px-4 pb-4 z-30" onMouseDown={(e) => e.stopPropagation()} onTouchStart={(e) => e.stopPropagation()}>
             <div className="flex items-center gap-2">
                 <Input 
                     type="text"
-                    placeholder={`Reply to ${activeGroup.user.name}...`}
+                    placeholder={`Comment on ${activeGroup.user.name}'s status...`}
                     className="bg-black/30 text-white placeholder:text-gray-300 border-white/50 rounded-full focus-visible:ring-white"
                     value={replyText}
                     onChange={(e) => setReplyText(e.target.value)}
@@ -277,6 +317,55 @@ const StatusViewer: React.FC<StatusViewerProps> = ({
                         if (e.key === 'Enter') handleSendReply();
                     }}
                 />
+                 <Button 
+                    variant="ghost"
+                    size="icon"
+                    className="rounded-full text-white hover:bg-white/20 hover:text-white"
+                    onClick={handleLike}
+                >
+                    <Heart className={cn("w-6 h-6", isLiked && "fill-red-500 text-red-500")} />
+                </Button>
+                
+                <Dialog>
+                    <DialogTrigger asChild>
+                        <Button 
+                            variant="ghost"
+                            size="icon"
+                            className="rounded-full text-white hover:bg-white/20 hover:text-white"
+                        >
+                            <Share2 className="w-6 h-6"/>
+                        </Button>
+                    </DialogTrigger>
+                    <DialogContent className="sm:max-w-[425px] bg-background text-foreground" onMouseDown={(e) => e.stopPropagation()} onTouchStart={(e) => e.stopPropagation()}>
+                         <DialogHeader>
+                            <DialogTitle>Share Status</DialogTitle>
+                            <DialogDescription>
+                                Share this status with your contacts or post it to your own status.
+                            </DialogDescription>
+                         </DialogHeader>
+                         <div className="flex flex-col gap-2 py-4">
+                            <DialogClose asChild>
+                                <Button variant="outline" className="justify-start gap-3 p-6" onClick={handleShareToChat}>
+                                    <MessageSquare />
+                                    <div className="text-left">
+                                        <p className="font-semibold">Share to Chat</p>
+                                        <p className="text-xs text-muted-foreground">Send to one of your contacts.</p>
+                                    </div>
+                                </Button>
+                            </DialogClose>
+                            <DialogClose asChild>
+                                <Button variant="outline" className="justify-start gap-3 p-6" onClick={handleRepost}>
+                                    <Repeat />
+                                     <div className="text-left">
+                                        <p className="font-semibold">Share to my Status</p>
+                                        <p className="text-xs text-muted-foreground">Post this on your own status.</p>
+                                    </div>
+                                </Button>
+                            </DialogClose>
+                         </div>
+                    </DialogContent>
+                </Dialog>
+
                 <Button 
                     variant="default"
                     size="icon"
