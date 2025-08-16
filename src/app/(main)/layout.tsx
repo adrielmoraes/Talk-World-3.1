@@ -12,6 +12,7 @@ import {
   Camera,
   Search,
   MoreVertical,
+  Phone,
 } from 'lucide-react'
 
 import { AuthProvider, useAuth } from '@/hooks/use-auth'
@@ -20,7 +21,7 @@ import { Button } from '@/components/ui/button'
 
 const navItems = [
   { href: '/chat', icon: MessageSquare, label: 'Chat' },
-  { href: '/contacts', icon: Users, label: 'Contacts' },
+  { href: '/contacts', icon: Phone, label: 'Calls' },
   { href: '/world-marketing', icon: ImageIcon, label: 'World Marketing' },
   { href: '/settings', icon: Settings, label: 'Settings' },
 ];
@@ -51,7 +52,7 @@ function MainLayoutContent({ children }: { children: ReactNode }) {
 
   const getHeaderTitle = () => {
     if (pathname.startsWith('/chat')) return 'Talk World'
-    if (pathname.startsWith('/contacts')) return 'Contacts'
+    if (pathname.startsWith('/contacts')) return 'Calls'
     if (pathname.startsWith('/world-marketing')) return 'World Marketing'
     if (pathname.startsWith('/settings')) return 'Settings'
     return 'Talk World'
@@ -65,8 +66,10 @@ function MainLayoutContent({ children }: { children: ReactNode }) {
       <header className="fixed top-0 left-0 right-0 z-20 flex items-center justify-between h-[var(--header-height)] px-4 bg-primary text-primary-foreground shadow-md">
          <h1 className="text-xl font-bold">{getHeaderTitle()}</h1>
          <div className="flex items-center gap-2">
-            <Button variant="ghost" size="icon">
-                <Camera className="w-5 h-5" />
+            <Button asChild variant="ghost" size="icon">
+                <Link href="/status/create?mode=camera">
+                    <Camera className="w-5 h-5" />
+                </Link>
             </Button>
              <Button variant="ghost" size="icon">
                 <Search className="w-5 h-5" />

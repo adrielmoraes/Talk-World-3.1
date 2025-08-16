@@ -59,9 +59,9 @@ export default function ChatPage() {
           </ul>
         </nav>
       </div>
-       <Button asChild className="absolute bottom-6 right-6 h-14 w-14 rounded-2xl shadow-lg">
+       <Button asChild className="absolute bottom-6 right-6 h-14 w-14 rounded-2xl shadow-lg bg-primary hover:bg-primary/90">
           <Link href="/contacts">
-            <MessageSquarePlus className="w-6 h-6" />
+            <MessageSquarePlus className="w-6 h-6 text-white" />
           </Link>
       </Button>
     </div>
