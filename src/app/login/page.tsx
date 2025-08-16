@@ -1,3 +1,4 @@
+
 'use client'
 
 import { useEffect, useState } from 'react'
@@ -19,12 +20,33 @@ import { Checkbox } from '@/components/ui/checkbox'
 import Link from 'next/link'
 
 const countries = [
-    { code: '1', name: 'USA (+1)' },
-    { code: '44', name: 'UK (+44)' },
-    { code: '55', name: 'Brazil (+55)' },
-    { code: '91', name: 'India (+91)' },
-    { code: '81', name: 'Japan (+81)' },
-]
+    { code: '1', name: 'USA', flag: '🇺🇸' },
+    { code: '55', name: 'Brazil', flag: '🇧🇷' },
+    { code: '972', name: 'Israel', flag: '🇮🇱' },
+    { code: '86', name: 'China', flag: '🇨🇳' },
+    { code: '91', name: 'India', flag: '🇮🇳' },
+    { code: '7', name: 'Russia', flag: '🇷🇺' },
+    { code: '62', name: 'Indonesia', flag: '🇮🇩' },
+    { code: '92', name: 'Pakistan', flag: '🇵🇰' },
+    { code: '234', name: 'Nigeria', flag: '🇳🇬' },
+    { code: '880', name: 'Bangladesh', flag: '🇧🇩' },
+    { code: '81', name: 'Japan', flag: '🇯🇵' },
+    { code: '52', name: 'Mexico', flag: '🇲🇽' },
+    { code: '63', name: 'Philippines', flag: '🇵🇭' },
+    { code: '20', name: 'Egypt', flag: '🇪🇬' },
+    { code: '84', name: 'Vietnam', flag: '🇻🇳' },
+    { code: '90', name: 'Turkey', flag: '🇹🇷' },
+    { code: '49', name: 'Germany', flag: '🇩🇪' },
+    { code: '44', name: 'UK', flag: '🇬🇧' },
+    { code: '33', name: 'France', flag: '🇫🇷' },
+    { code: '39', name: 'Italy', flag: '🇮🇹' },
+    { code: '27', name: 'South Africa', flag: '🇿🇦' },
+    { code: '82', name: 'South Korea', flag: '🇰🇷' },
+    { code: '1', name: 'Canada', flag: '🇨🇦' },
+    { code: '54', name: 'Argentina', flag: '🇦🇷' },
+    { code: '34', name: 'Spain', flag: '🇪🇸' },
+];
+
 
 const loginFormSchema = z.object({
   countryCode: z.string({ required_error: "Please select a country."}),
@@ -50,7 +72,7 @@ export default function LoginPage() {
 
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginFormSchema),
-    defaultValues: { phoneNumber: '', terms: false, countryCode: "55" },
+    defaultValues: { phoneNumber: '', terms: false, countryCode: "1" },
   })
   
   useEffect(() => {
@@ -111,6 +133,8 @@ export default function LoginPage() {
     }
   }
 
+  const selectedCountryCode = form.watch('countryCode');
+
   return (
     <div className="flex min-h-screen items-center justify-center bg-muted/40 p-4">
       <Card className="w-full max-w-md shadow-2xl rounded-2xl">
@@ -129,16 +153,25 @@ export default function LoginPage() {
                     control={form.control}
                     name="countryCode"
                     render={({ field }) => (
-                      <FormItem className="w-1/3">
+                      <FormItem className="w-2/5">
                         <FormLabel>Country</FormLabel>
                          <Select onValueChange={field.onChange} defaultValue={field.value}>
                             <FormControl>
                               <SelectTrigger>
-                                <SelectValue placeholder="Code" />
+                                <SelectValue asChild>
+                                  <span className="flex items-center gap-2">
+                                    {countries.find(c => c.code === selectedCountryCode)?.flag}
+                                    (+{selectedCountryCode})
+                                  </span>
+                                </SelectValue>
                               </SelectTrigger>
                             </FormControl>
                             <SelectContent>
-                              {countries.map(c => <SelectItem key={c.code} value={c.code}>+{c.code}</SelectItem>)}
+                              {countries.map(c => (
+                                <SelectItem key={`${c.code}-${c.name}`} value={c.code}>
+                                  <span className="flex items-center gap-2">{c.flag} {c.name} (+{c.code})</span>
+                                </SelectItem>
+                              ))}
                             </SelectContent>
                           </Select>
                         <FormMessage />
@@ -195,3 +228,5 @@ export default function LoginPage() {
     </div>
   )
 }
+
+    
