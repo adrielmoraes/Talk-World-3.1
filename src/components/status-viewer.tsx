@@ -3,12 +3,11 @@
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import Image from 'next/image';
-import { X, ChevronLeft, ChevronRight } from 'lucide-react';
+import { X, ChevronLeft, ChevronRight, Play, Pause, Volume2, VolumeX } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
 import type { StatusUpdate as StatusDataType, User } from '@/lib/data';
-import { Progress } from './ui/progress';
 
-interface StatusUpdate extends StatusDataType {
+interface StatusUpdate extends Omit<StatusDataType, 'timestamp'> {
   timestamp: Date;
 }
 
@@ -39,7 +38,7 @@ function timeSince(date: Date) {
   return 'Just now';
 }
 
-const STATUS_DURATION = 5000; // 5 seconds per status
+const PHOTO_STATUS_DURATION = 5000; // 5 seconds per photo status
 
 const StatusViewer: React.FC<StatusViewerProps> = ({
   statusGroups,
@@ -49,31 +48,17 @@ const StatusViewer: React.FC<StatusViewerProps> = ({
   const [currentGroupIndex, setCurrentGroupIndex] = useState(initialGroupIndex);
   const [currentStatusIndex, setCurrentStatusIndex] = useState(0);
   const [progress, setProgress] = useState(0);
-  const timerRef = useRef<NodeJS.Timeout | null>(null);
-  const progressTimerRef = useRef<NodeJS.Timeout | null>(null);
+  
   const [isPaused, setIsPaused] = useState(false);
+  const [isMuted, setIsMuted] = useState(false);
+
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const photoTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const progressTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   const activeGroup = statusGroups[currentGroupIndex];
   const activeStatus = activeGroup?.updates[currentStatusIndex];
 
-  const goToNextStatus = useCallback(() => {
-    setCurrentStatusIndex((prevIndex) => {
-      if (prevIndex < activeGroup.updates.length - 1) {
-        return prevIndex + 1;
-      }
-      return prevIndex; // Stay on last if no next group
-    });
-  }, [activeGroup]);
-
-  const goToPrevStatus = useCallback(() => {
-    setCurrentStatusIndex((prevIndex) => {
-      if (prevIndex > 0) {
-        return prevIndex - 1;
-      }
-      return prevIndex;
-    });
-  }, []);
-  
   const goToNextGroup = useCallback(() => {
     if (currentGroupIndex < statusGroups.length - 1) {
       setCurrentGroupIndex(currentGroupIndex + 1);
@@ -81,7 +66,15 @@ const StatusViewer: React.FC<StatusViewerProps> = ({
     } else {
       onClose(); // Close viewer if it's the last group
     }
-  }, [currentGroupIndex, statusGroups, onClose]);
+  }, [currentGroupIndex, statusGroups.length, onClose]);
+
+  const goToNextStatus = useCallback(() => {
+    if (currentStatusIndex < activeGroup.updates.length - 1) {
+      setCurrentStatusIndex(prev => prev + 1);
+    } else {
+      goToNextGroup();
+    }
+  }, [activeGroup, currentStatusIndex, goToNextGroup]);
 
   const goToPrevGroup = useCallback(() => {
     if (currentGroupIndex > 0) {
@@ -89,73 +82,96 @@ const StatusViewer: React.FC<StatusViewerProps> = ({
       setCurrentStatusIndex(0);
     }
   }, [currentGroupIndex]);
+  
+  const goToPrevStatus = useCallback(() => {
+    if (currentStatusIndex > 0) {
+        setCurrentStatusIndex(prev => prev - 1);
+    } else {
+        goToPrevGroup();
+    }
+  }, [currentStatusIndex, goToPrevGroup]);
 
 
-  useEffect(() => {
-    if (!activeGroup || isPaused) return;
-
-    setProgress(0); // Reset progress for new status
-
-    // Clear existing timers
-    if (timerRef.current) clearTimeout(timerRef.current);
+  const startProgressTimer = (duration: number) => {
     if (progressTimerRef.current) clearInterval(progressTimerRef.current);
-
-    // Timer to advance to the next status/group
-    timerRef.current = setTimeout(() => {
-      if (currentStatusIndex < activeGroup.updates.length - 1) {
-        goToNextStatus();
-      } else {
-        goToNextGroup();
-      }
-    }, STATUS_DURATION);
-
-    // Timer for the progress bar animation
     const startTime = Date.now();
     progressTimerRef.current = setInterval(() => {
       const elapsedTime = Date.now() - startTime;
-      const newProgress = (elapsedTime / STATUS_DURATION) * 100;
+      const newProgress = (elapsedTime / duration) * 100;
       if (newProgress >= 100) {
+        setProgress(100);
         clearInterval(progressTimerRef.current!);
       } else {
         setProgress(newProgress);
       }
     }, 50);
+  };
+  
+  useEffect(() => {
+    if (!activeStatus || isPaused) return;
+
+    setProgress(0);
+    if (photoTimerRef.current) clearTimeout(photoTimerRef.current);
+    if (progressTimerRef.current) clearInterval(progressTimerRef.current);
+    if (videoRef.current) {
+        videoRef.current.currentTime = 0;
+    }
+
+    if (activeStatus.type === 'video' && videoRef.current) {
+      videoRef.current.play().catch(console.error);
+    } else {
+      photoTimerRef.current = setTimeout(goToNextStatus, PHOTO_STATUS_DURATION);
+      startProgressTimer(PHOTO_STATUS_DURATION);
+    }
 
     return () => {
-      if (timerRef.current) clearTimeout(timerRef.current);
+      if (photoTimerRef.current) clearTimeout(photoTimerRef.current);
       if (progressTimerRef.current) clearInterval(progressTimerRef.current);
     };
-  }, [currentStatusIndex, currentGroupIndex, activeGroup, isPaused, goToNextStatus, goToNextGroup]);
-  
-  const handleInteraction = (action: 'next' | 'prev') => {
-      if (action === 'next') {
-          if (currentStatusIndex === activeGroup.updates.length - 1) {
-              goToNextGroup();
-          } else {
-              goToNextStatus();
-          }
-      } else {
-          if (currentStatusIndex === 0) {
-              goToPrevGroup();
-          } else {
-              goToPrevStatus();
-          }
-      }
-  }
+  }, [currentStatusIndex, currentGroupIndex, activeStatus, isPaused, goToNextStatus]);
 
-  const handleMouseDown = () => setIsPaused(true);
-  const handleMouseUp = () => setIsPaused(false);
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    
+    const handleTimeUpdate = () => {
+      if (video.duration) {
+        setProgress((video.currentTime / video.duration) * 100);
+      }
+    };
+    const handleVideoEnd = () => goToNextStatus();
+
+    video.addEventListener('timeupdate', handleTimeUpdate);
+    video.addEventListener('ended', handleVideoEnd);
+    return () => {
+      video.removeEventListener('timeupdate', handleTimeUpdate);
+      video.removeEventListener('ended', handleVideoEnd);
+    };
+  }, [goToNextStatus]);
+  
+
+  const pausePlayback = () => {
+    setIsPaused(true);
+    if(activeStatus?.type === 'video' && videoRef.current) videoRef.current.pause();
+    if(activeStatus?.type === 'photo' && photoTimerRef.current) clearTimeout(photoTimerRef.current);
+    if(progressTimerRef.current) clearInterval(progressTimerRef.current);
+  };
+  
+  const resumePlayback = () => {
+    setIsPaused(false);
+    if(activeStatus?.type === 'video' && videoRef.current) videoRef.current.play();
+  };
 
   if (!activeGroup || !activeStatus) {
-    return null; // Or a loading spinner
+    return null;
   }
 
   return (
     <div className="fixed inset-0 bg-black/90 z-50 flex items-center justify-center">
       <div className="relative w-full h-full max-w-lg max-h-screen">
         {/* Click handlers for next/prev */}
-        <div className="absolute left-0 top-0 h-full w-1/3 z-20" onClick={() => handleInteraction('prev')} />
-        <div className="absolute right-0 top-0 h-full w-1/3 z-20" onClick={() => handleInteraction('next')} />
+        <div className="absolute left-0 top-0 h-full w-1/3 z-20" onClick={goToPrevStatus} />
+        <div className="absolute right-0 top-0 h-full w-1/3 z-20" onClick={goToNextStatus} />
 
         {/* Header */}
         <div className="absolute top-0 left-0 right-0 p-4 z-30 bg-gradient-to-b from-black/50 to-transparent">
@@ -180,27 +196,47 @@ const StatusViewer: React.FC<StatusViewerProps> = ({
                 <p className="text-xs text-gray-300">{timeSince(activeStatus.timestamp)}</p>
               </div>
             </div>
-            <button onClick={onClose} className="text-white">
-              <X size={28} />
-            </button>
+            <div className="flex items-center gap-4">
+                 <button onClick={() => setIsPaused(!isPaused)} className="text-white">
+                    {isPaused ? <Play size={24} /> : <Pause size={24} />}
+                </button>
+                 <button onClick={() => setIsMuted(!isMuted)} className="text-white">
+                    {isMuted ? <VolumeX size={24} /> : <Volume2 size={24} />}
+                </button>
+                <button onClick={onClose} className="text-white">
+                  <X size={28} />
+                </button>
+            </div>
           </div>
         </div>
 
         {/* Content */}
         <div 
           className="w-full h-full flex items-center justify-center"
-          onMouseDown={handleMouseDown}
-          onMouseUp={handleMouseUp}
-          onTouchStart={handleMouseDown}
-          onTouchEnd={handleMouseUp}
+          onMouseDown={pausePlayback}
+          onMouseUp={resumePlayback}
+          onTouchStart={pausePlayback}
+          onTouchEnd={resumePlayback}
         >
-          <Image
-            src={activeStatus.image}
-            alt={`Status from ${activeGroup.user.name}`}
-            fill
-            className="object-contain"
-            priority
-          />
+          {activeStatus.type === 'video' ? (
+              <video 
+                ref={videoRef}
+                key={activeStatus.mediaUrl}
+                src={activeStatus.mediaUrl}
+                className="object-contain w-full h-full"
+                playsInline
+                muted={isMuted}
+              />
+          ) : (
+            <Image
+              src={activeStatus.mediaUrl}
+              alt={`Status from ${activeGroup.user.name}`}
+              fill
+              className="object-contain"
+              priority
+            />
+          )}
+
           {activeStatus.caption && (
              <div className="absolute bottom-10 left-4 right-4 p-4 bg-black/50 rounded-lg text-center">
                 <p className="text-white text-lg">{activeStatus.caption}</p>
@@ -209,10 +245,10 @@ const StatusViewer: React.FC<StatusViewerProps> = ({
         </div>
 
         {/* Navigation Buttons (desktop) */}
-        <button onClick={() => handleInteraction('prev')} className="absolute left-2 top-1/2 -translate-y-1/2 z-30 bg-white/20 hover:bg-white/40 text-white rounded-full p-2 hidden md:block">
+        <button onClick={goToPrevStatus} className="absolute left-2 top-1/2 -translate-y-1/2 z-30 bg-white/20 hover:bg-white/40 text-white rounded-full p-2 hidden md:block">
             <ChevronLeft size={24} />
         </button>
-         <button onClick={() => handleInteraction('next')} className="absolute right-2 top-1/2 -translate-y-1/2 z-30 bg-white/20 hover:bg-white/40 text-white rounded-full p-2 hidden md:block">
+         <button onClick={goToNextStatus} className="absolute right-2 top-1/2 -translate-y-1/2 z-30 bg-white/20 hover:bg-white/40 text-white rounded-full p-2 hidden md:block">
             <ChevronRight size={24} />
         </button>
 

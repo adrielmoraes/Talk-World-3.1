@@ -14,7 +14,7 @@ import type { StatusUpdate as StatusDataType, User } from '@/lib/data';
 import { useAuth } from '@/hooks/use-auth';
 import StatusViewer from '@/components/status-viewer';
 
-interface StatusUpdate extends StatusDataType {
+interface StatusUpdate extends Omit<StatusDataType, 'timestamp'> {
   timestamp: Timestamp | Date;
 }
 
@@ -43,8 +43,9 @@ export default function WorldMarketingPage() {
             fetchedStatuses.push({
               id: doc.id,
               userId: data.userId,
-              image: data.imageUrl,
+              mediaUrl: data.mediaUrl,
               timestamp: statusTimestamp,
+              type: data.type,
               caption: data.caption,
               isSponsored: data.isSponsored,
             });
@@ -71,7 +72,7 @@ export default function WorldMarketingPage() {
     }, {} as Record<string, StatusGroup>);
 
     Object.values(grouped).forEach(group => {
-      group.updates.sort((a,b) => (a.timestamp as Date).getTime() - (b.timestamp as Date).getTime());
+      group.updates.sort((a,b) => ((a.timestamp as unknown) as Date).getTime() - ((b.timestamp as unknown) as Date).getTime());
     });
     
     // Find the logged-in user's status group
@@ -111,7 +112,7 @@ export default function WorldMarketingPage() {
                         className="relative w-32 h-52 rounded-lg overflow-hidden bg-muted flex items-center justify-center group"
                       >
                          <Image
-                            src={myStatusGroup.updates[myStatusGroup.updates.length-1].image}
+                            src={myStatusGroup.updates[myStatusGroup.updates.length-1].mediaUrl}
                             alt="My Status"
                             fill
                             className="object-cover group-hover:scale-105 transition-transform"
@@ -148,7 +149,7 @@ export default function WorldMarketingPage() {
                       >
                         <div className={`relative w-32 h-52 rounded-lg overflow-hidden ring-2 ring-offset-2 ring-offset-background ${ringColor} group`}>
                              <Image
-                                src={latestUpdate.image}
+                                src={latestUpdate.mediaUrl}
                                 alt={`Status from ${user.name}`}
                                 fill
                                 className="object-cover group-hover:scale-105 transition-transform"

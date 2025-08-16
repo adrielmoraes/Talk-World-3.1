@@ -13,7 +13,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth';
 import { db, storage } from '@/lib/firebase';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
-import { ref, uploadString, getDownloadURL } from 'firebase/storage';
+import { ref, uploadString, getDownloadURL, uploadBytes } from 'firebase/storage';
 import { toPng } from 'html-to-image';
 import { Textarea } from '@/components/ui/textarea';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -38,6 +38,7 @@ const fonts = [
 
 const colorPalette = ['#FFFFFF', '#000000', '#FF3B30', '#FF9500', '#FFCC00', '#4CD964', '#5AC8FA', '#007AFF', '#5856D6'];
 
+const MAX_VIDEO_DURATION = 15000; // 15 seconds
 
 interface TextElement {
     id: number;
@@ -61,6 +62,9 @@ function CreateStatusPageContent() {
   const [mode, setMode] = useState(initialMode);
   
   const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [videoPreview, setVideoPreview] = useState<string | null>(null);
+  const [videoBlob, setVideoBlob] = useState<Blob | null>(null);
+
   const [textElements, setTextElements] = useState<TextElement[]>([]);
   const [activeTextId, setActiveTextId] = useState<number | null>(null);
   
@@ -76,6 +80,14 @@ function CreateStatusPageContent() {
   const [draggingState, setDraggingState] = useState<{ id: number; offsetX: number; offsetY: number } | null>(null);
   const [isTrashVisible, setIsTrashVisible] = useState(false);
   const [isOverTrash, setIsOverTrash] = useState(false);
+  
+  const [isRecordingVideo, setIsRecordingVideo] = useState(false);
+  const [recordingProgress, setRecordingProgress] = useState(0);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const videoChunksRef = useRef<Blob[]>([]);
+  const captureButtonTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const recordingIntervalRef = useRef<NodeJS.Timeout | null>(null);
+
 
   useEffect(() => {
     if (mode === 'camera') {
@@ -84,7 +96,7 @@ function CreateStatusPageContent() {
           if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
             throw new Error('Camera API not available in this browser.');
           }
-          const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+          const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
           setHasCameraPermission(true);
 
           if (videoRef.current) {
@@ -102,6 +114,14 @@ function CreateStatusPageContent() {
       };
 
       getCameraPermission();
+      
+      return () => {
+        // Clean up camera stream
+        if (videoRef.current?.srcObject) {
+            const stream = videoRef.current.srcObject as MediaStream;
+            stream.getTracks().forEach(track => track.stop());
+        }
+      }
     }
   }, [mode, toast]);
 
@@ -120,13 +140,14 @@ function CreateStatusPageContent() {
       const reader = new FileReader();
       reader.onloadend = () => {
         setImagePreview(reader.result as string);
+        setVideoPreview(null);
         setMode('photo');
       };
       reader.readAsDataURL(file);
     }
   };
-
-  const handleCapture = () => {
+  
+  const handlePhotoCapture = () => {
     if (videoRef.current && canvasRef.current) {
       const video = videoRef.current;
       const canvas = canvasRef.current;
@@ -137,18 +158,83 @@ function CreateStatusPageContent() {
         context.drawImage(video, 0, 0, video.videoWidth, video.videoHeight);
         const dataUrl = canvas.toDataURL('image/png');
         setImagePreview(dataUrl);
+        setVideoPreview(null);
         setMode('photo'); // Switch to editor mode
-        // Stop camera stream
         const stream = video.srcObject as MediaStream;
         stream.getTracks().forEach(track => track.stop());
       }
     }
   };
+
+  const startRecording = () => {
+      if (videoRef.current?.srcObject) {
+          setIsRecordingVideo(true);
+          videoChunksRef.current = [];
+          const stream = videoRef.current.srcObject as MediaStream;
+          mediaRecorderRef.current = new MediaRecorder(stream, { mimeType: 'video/webm' });
+          
+          mediaRecorderRef.current.ondataavailable = (event) => {
+              if (event.data.size > 0) {
+                  videoChunksRef.current.push(event.data);
+              }
+          };
+
+          mediaRecorderRef.current.onstop = () => {
+              const videoBlob = new Blob(videoChunksRef.current, { type: 'video/webm' });
+              const videoUrl = URL.createObjectURL(videoBlob);
+              setVideoBlob(videoBlob);
+              setVideoPreview(videoUrl);
+              setImagePreview(null);
+              setMode('photo'); // Switch to editor/preview mode
+              const stream = videoRef.current?.srcObject as MediaStream;
+              stream.getTracks().forEach(track => track.stop());
+          };
+
+          mediaRecorderRef.current.start();
+
+          // Progress indicator logic
+          const startTime = Date.now();
+          recordingIntervalRef.current = setInterval(() => {
+              const elapsedTime = Date.now() - startTime;
+              if (elapsedTime >= MAX_VIDEO_DURATION) {
+                  stopRecording();
+              } else {
+                  setRecordingProgress((elapsedTime / MAX_VIDEO_DURATION) * 100);
+              }
+          }, 100);
+      }
+  };
+
+  const stopRecording = () => {
+      if (mediaRecorderRef.current && isRecordingVideo) {
+          mediaRecorderRef.current.stop();
+          setIsRecordingVideo(false);
+          setRecordingProgress(0);
+          if (recordingIntervalRef.current) clearInterval(recordingIntervalRef.current);
+      }
+  };
+
+  const handleCaptureButtonPress = () => {
+      captureButtonTimerRef.current = setTimeout(() => {
+          startRecording();
+      }, 200); // 200ms delay to differentiate from a click
+  };
+
+  const handleCaptureButtonRelease = () => {
+      if (captureButtonTimerRef.current) {
+          clearTimeout(captureButtonTimerRef.current);
+      }
+      if (isRecordingVideo) {
+          stopRecording();
+      } else {
+          handlePhotoCapture();
+      }
+  };
   
   const handleSubmit = async () => {
-    const hasContent = imagePreview || textElements.some(t => t.text.trim());
+    const hasContent = imagePreview || videoPreview || textElements.some(t => t.text.trim());
     if (!hasContent) {
-      toast({ variant: 'destructive', title: 'Empty Status', description: 'Please add an image or write something.' });
+      toast({ variant: 'destructive', title: 'Empty Status', description: 'Please add content to your status.' });
       return;
     }
     if (!userId) {
@@ -157,37 +243,42 @@ function CreateStatusPageContent() {
     }
 
     setIsLoading(true);
-
-    // Briefly disable editing on all text elements to capture the final state
     setActiveTextId(null);
     setTextElements(prev => prev.map(t => ({ ...t, isEditing: false })));
 
     try {
-      // Allow time for the DOM to update before capturing
       await new Promise(resolve => setTimeout(resolve, 100));
 
-      let imageToUpload: string | null = null;
-      
-      if (statusPreviewRef.current) {
-        imageToUpload = await toPng(statusPreviewRef.current, { quality: 0.95 });
-      }
+      let downloadURL: string;
+      let statusType: 'photo' | 'video' | 'text' = 'text';
 
-      if (!imageToUpload) {
-        throw new Error('Could not generate or find image for status.');
-      }
-      
       const statusId = `status-${Date.now()}`;
-      const storageRef = ref(storage, `statuses/${userId}/${statusId}`);
-      
-      const uploadResult = await uploadString(storageRef, imageToUpload, 'data_url');
-      const downloadURL = await getDownloadURL(uploadResult.ref);
+      const storageRefPath = `statuses/${userId}/${statusId}`;
+      let storageRef;
+
+      if (videoBlob && videoPreview) {
+          statusType = 'video';
+          storageRef = ref(storage, storageRefPath + '.webm');
+          const uploadResult = await uploadBytes(storageRef, videoBlob);
+          downloadURL = await getDownloadURL(uploadResult.ref);
+      } else {
+          statusType = imagePreview ? 'photo' : 'text';
+          storageRef = ref(storage, storageRefPath + '.png');
+          if (statusPreviewRef.current) {
+              const imageToUpload = await toPng(statusPreviewRef.current, { quality: 0.95 });
+              const uploadResult = await uploadString(storageRef, imageToUpload, 'data_url');
+              downloadURL = await getDownloadURL(uploadResult.ref);
+          } else {
+              throw new Error('Could not generate or find image for status.');
+          }
+      }
 
       await addDoc(collection(db, 'statuses'), {
         userId,
-        imageUrl: downloadURL,
+        mediaUrl: downloadURL,
         caption: textElements.map(t => t.text).join(' '), 
         timestamp: serverTimestamp(),
-        type: imagePreview ? 'photo' : 'text',
+        type: statusType,
       });
 
       toast({ title: 'Success!', description: 'Your status has been posted.' });
@@ -344,7 +435,7 @@ function CreateStatusPageContent() {
     }
   }
   
-  const hasContent = imagePreview || textElements.some(t => t.text.trim());
+  const hasContent = imagePreview || videoPreview || textElements.some(t => t.text.trim());
   const activeElement = textElements.find(t => t.id === activeTextId);
   const isTextEditing = activeElement?.isEditing ?? false;
 
@@ -367,6 +458,12 @@ function CreateStatusPageContent() {
         )
     }
 
+    if (videoPreview) {
+      return (
+        <video src={videoPreview} autoPlay loop muted playsInline className="object-contain w-full h-full" />
+      )
+    }
+    
     if (imagePreview) { // Photo mode with an image
       return (
         <Image
@@ -465,7 +562,7 @@ function CreateStatusPageContent() {
           ref={statusPreviewRef}
           className={cn(
             "relative w-full h-full flex items-center justify-center overflow-hidden",
-            !imagePreview && mode === 'text' && backgroundColors[bgColorIndex]
+            !imagePreview && !videoPreview && mode === 'text' && backgroundColors[bgColorIndex]
           )}
           onClick={(e) => {
               if (e.target === e.currentTarget && !isTextEditing) {
@@ -555,12 +652,41 @@ function CreateStatusPageContent() {
      {!isTextEditing && (
         <footer className="absolute bottom-0 left-0 right-0 z-20 p-4 bg-gradient-to-t from-black/50 to-transparent">
             {mode === 'camera' && hasCameraPermission ? (
-                <div className="flex justify-center">
-                    <Button
-                        size="icon"
-                        className="w-20 h-20 rounded-full border-4 border-white bg-black/30 hover:bg-black/50"
-                        onClick={handleCapture}
-                    />
+                <div className="flex justify-center items-center">
+                    <div className="relative w-20 h-20">
+                      <svg className="absolute inset-0 w-full h-full" viewBox="0 0 100 100">
+                        <circle
+                          className="text-white/30"
+                          stroke="currentColor"
+                          strokeWidth="4"
+                          cx="50"
+                          cy="50"
+                          r="48"
+                          fill="transparent"
+                        />
+                        <circle
+                          className="text-red-500"
+                          stroke="currentColor"
+                          strokeWidth="4"
+                          cx="50"
+                          cy="50"
+                          r="48"
+                          fill="transparent"
+                          strokeDasharray="301.59"
+                          strokeDashoffset={301.59 - (recordingProgress / 100) * 301.59}
+                          style={{ transition: 'stroke-dashoffset 0.1s linear' }}
+                          transform="rotate(-90 50 50)"
+                        />
+                      </svg>
+                       <button
+                          className="absolute inset-0 m-auto w-16 h-16 rounded-full bg-white/30 hover:bg-white/50 border-4 border-white transition-transform duration-200"
+                          style={{ transform: isRecordingVideo ? 'scale(0.8)' : 'scale(1)'}}
+                          onMouseDown={handleCaptureButtonPress}
+                          onMouseUp={handleCaptureButtonRelease}
+                          onTouchStart={handleCaptureButtonPress}
+                          onTouchEnd={handleCaptureButtonRelease}
+                      />
+                    </div>
                 </div>
             ) : (
             <div className="flex items-end justify-between">
@@ -595,5 +721,3 @@ export default function CreateStatusPage() {
         </React.Suspense>
     )
 }
-
-    

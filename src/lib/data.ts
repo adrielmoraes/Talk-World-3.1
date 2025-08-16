@@ -45,8 +45,9 @@ export interface MarketplaceAd {
 export interface StatusUpdate {
   id: string;
   userId: string;
-  image: string;
+  mediaUrl: string;
   timestamp: Date;
+  type: 'photo' | 'video' | 'text';
   isSponsored?: boolean;
   caption?: string;
 }
@@ -157,43 +158,49 @@ export const statuses: StatusUpdate[] = [
   {
     id: '1',
     userId: '2',
-    image: 'https://placehold.co/600x800.png',
+    mediaUrl: 'https://placehold.co/600x800.png',
     timestamp: new Date(new Date().setHours(new Date().getHours() - 1)),
+    type: 'photo',
   },
   {
     id: '2',
     userId: '3',
-    image: 'https://placehold.co/600x800.png',
+    mediaUrl: 'https://placehold.co/600x800.png',
     timestamp: new Date(new Date().setHours(new Date().getHours() - 3)),
+    type: 'photo',
   },
   {
     id: 'sponsored-1',
     userId: '4', // This user could be a brand or just another user
-    image: 'https://placehold.co/600x800.png',
+    mediaUrl: 'https://placehold.co/600x800.png',
     timestamp: new Date(new Date().setHours(new Date().getHours() - 5)),
+    type: 'photo',
     isSponsored: true,
     caption: 'Check out our new summer collection!',
   },
     {
     id: 'sponsored-2',
     userId: '5', // This user could be a brand or just another user
-    image: 'https://placehold.co/600x800.png',
+    mediaUrl: 'https://placehold.co/600x800.png',
     timestamp: new Date(new Date().setHours(new Date().getHours() - 8)),
+    type: 'photo',
     isSponsored: true,
     caption: 'Special discount this weekend only.',
   },
   {
     id: 'status_user6_1',
     userId: '6',
-    image: 'https://placehold.co/600x800.png',
+    mediaUrl: 'https://placehold.co/600x800.png',
     timestamp: new Date(new Date().setHours(new Date().getHours() - 2)),
-    caption: 'Test status from Test User 1'
+    caption: 'Test status from Test User 1',
+    type: 'photo',
   },
   {
     id: 'status_user7_1',
     userId: '7',
-    image: 'https://placehold.co/600x800.png',
+    mediaUrl: 'https://placehold.co/600x800.png',
     timestamp: new Date(new Date().setHours(new Date().getHours() - 4)),
-    caption: 'Test status from Test User 2'
+    caption: 'Test status from Test User 2',
+    type: 'photo',
   },
 ];
