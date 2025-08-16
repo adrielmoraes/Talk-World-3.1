@@ -585,3 +585,5 @@ export default function ChatPanel({ chat }: ChatPanelProps) {
     </div>
   )
 }
+
+    
