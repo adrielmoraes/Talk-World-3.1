@@ -43,10 +43,6 @@ export default function ContactsPage() {
                       <Phone className="h-5 w-5" />
                        <span className="sr-only">Voice Call</span>
                     </Button>
-                    <Button variant="outline" size="icon" className="h-10 w-10">
-                      <Video className="h-5 w-5" />
-                       <span className="sr-only">Video Call</span>
-                    </Button>
                   </div>
                 </div>
                 {index < users.length - 2 && <Separator />}
@@ -56,7 +52,7 @@ export default function ContactsPage() {
         </CardContent>
       </Card>
         <Button asChild className="absolute bottom-6 right-6 h-14 w-14 rounded-2xl shadow-lg bg-primary hover:bg-primary/90">
-            <Link href="/contacts">
+            <Link href="#">
                 <PhoneCall className="w-6 h-6 text-white" />
             </Link>
         </Button>
