@@ -264,8 +264,12 @@ function CreateStatusPageContent() {
       const parentRect = statusPreviewRef.current?.getBoundingClientRect();
       if (!parentRect) return;
 
-      const newX = ((touch.clientX - parentRect.left - draggingState.offsetX) / parentRect.width) * 100;
-      const newY = ((touch.clientY - parentRect.top - draggingState.offsetY) / parentRect.height) * 100;
+      let newX = ((touch.clientX - parentRect.left - draggingState.offsetX) / parentRect.width) * 100;
+      let newY = ((touch.clientY - parentRect.top - draggingState.offsetY) / parentRect.height) * 100;
+
+      // Clamp position to stay within the parent boundaries
+      newX = Math.max(0, Math.min(100, newX));
+      newY = Math.max(0, Math.min(100, newY));
 
       updateTextElement(draggingState.id, { position: { x: newX, y: newY } });
 
@@ -427,17 +431,17 @@ function CreateStatusPageContent() {
                     <button
                         key={color}
                         style={{ backgroundColor: color }}
-                        className="w-6 h-6 rounded-full border-2 border-white/50"
+                        className={cn("w-6 h-6 rounded-full border-2", activeElement?.textColor === color ? 'border-white' : 'border-white/50')}
                         onClick={() => setTextColor(color)}
                     />
                 ))}
             </div>
             {/* Font/Style toggles */}
             <div className='absolute top-16 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 bg-black/30 rounded-full p-2'>
-                 <Button variant="ghost" size="icon" className="rounded-full" onClick={() => setBgColorIndex(prev => (prev + 1) % backgroundColors.length)}>
+                 <Button variant="ghost" size="icon" className="rounded-full" onClick={() => !imagePreview && setBgColorIndex(prev => (prev + 1) % backgroundColors.length)}>
                     <Palette />
                 </Button>
-                <Button variant="ghost" size="icon" className="rounded-full" onClick={cycleFont}>
+                <Button variant="ghost" size="icon" className="rounded-full" onClick={() => cycleFont()}>
                     <span className={cn("font-bold text-lg", fonts[activeElement?.fontIndex ?? 0].className)}>Aa</span>
                 </Button>
                  <Button variant="ghost" size="icon" className="rounded-full" onClick={cycleTextBg}>
@@ -452,11 +456,15 @@ function CreateStatusPageContent() {
           "flex-1 flex items-center justify-center relative transition-colors duration-300",
           isTextEditing && "bg-black/70"
         )}
+        onMouseMove={handleDragMove}
+        onTouchMove={handleDragMove}
+        onMouseUp={handleDragEnd}
+        onTouchEnd={handleDragEnd}
       >
         <div 
           ref={statusPreviewRef}
           className={cn(
-            "relative w-full h-full flex items-center justify-center",
+            "relative w-full h-full flex items-center justify-center overflow-hidden",
             !imagePreview && !isTextEditing && backgroundColors[bgColorIndex]
           )}
           onClick={(e) => {
@@ -485,7 +493,7 @@ function CreateStatusPageContent() {
                 }}
                 onMouseDown={(e) => !isTextEditing && handleDragStart(e, el.id)}
                 onTouchStart={(e) => !isTextEditing && handleDragStart(e, el.id)}
-                onClick={(e) => { e.stopPropagation(); addOrEditText(el.id); }}
+                onDoubleClick={(e) => { e.stopPropagation(); addOrEditText(el.id); }}
              >
                 <div 
                     className={cn(
@@ -501,7 +509,7 @@ function CreateStatusPageContent() {
                           value={el.text}
                           onChange={(e) => handleTextChange(el.id, e.target.value)}
                           className={cn(
-                            "w-full text-center text-3xl font-bold bg-transparent border-none focus-visible:ring-0 focus-visible:ring-offset-0 resize-none",
+                            "w-full text-center text-3xl font-bold bg-transparent border-none focus-visible:ring-0 focus-visible:ring-offset-0 resize-none min-w-[1ch]",
                              fonts[el.fontIndex].className
                           )}
                           style={{ color: el.textColor }}
@@ -512,11 +520,12 @@ function CreateStatusPageContent() {
                       <p 
                         className={cn(
                           "w-full text-center text-3xl font-bold whitespace-pre-wrap min-h-[44px]",
-                          fonts[el.fontIndex].className
+                          fonts[el.fontIndex].className,
+                          !el.text.trim() && 'hidden'
                         )}
                         style={{ color: el.textColor }}
                       >
-                        {el.text || ' '}
+                        {el.text}
                       </p>
                     )}
                 </div>
@@ -549,7 +558,7 @@ function CreateStatusPageContent() {
                 <div className="flex justify-center">
                     <Button
                         size="icon"
-                        className="w-20 h-20 rounded-full border-4 border-white bg-black/30"
+                        className="w-20 h-20 rounded-full border-4 border-white bg-black/30 hover:bg-black/50"
                         onClick={handleCapture}
                     />
                 </div>
