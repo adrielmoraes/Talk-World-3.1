@@ -46,13 +46,14 @@ export default function WorldMarketingPage() {
         // Simple filter for 24 hours
         const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
         const statusTimestamp = (data.timestamp as Timestamp)?.toDate() || new Date();
-        if (statusTimestamp > twentyFourHoursAgo) {
+        if (statusTimestamp > twentyFourHoursAgo || data.isSponsored) { // Sponsored statuses don't expire in 24h
             fetchedStatuses.push({
               id: doc.id,
               userId: data.userId,
               image: data.imageUrl,
               timestamp: data.timestamp,
               caption: data.caption,
+              isSponsored: data.isSponsored,
             });
         }
       });
@@ -105,23 +106,29 @@ export default function WorldMarketingPage() {
                 </div>
             </Link>
 
-            {otherStatuses.map(({ user, updates }) => (
-                 <div key={user.id} className="flex-shrink-0 w-32 text-center">
-                    <div className="relative w-32 h-52 rounded-lg overflow-hidden ring-2 ring-offset-2 ring-green-500">
-                         <Image
-                            src={updates[0].image}
-                            alt={`Status from ${user.name}`}
-                            fill
-                            className="object-cover"
-                        />
-                         <Avatar className="absolute top-2 left-2 w-8 h-8 border-2 border-green-500">
-                             <AvatarImage src={user.avatar} />
-                             <AvatarFallback>{user.name.charAt(0)}</AvatarFallback>
-                         </Avatar>
-                    </div>
-                     <p className="mt-1 text-sm font-medium truncate">{user.name}</p>
-                 </div>
-            ))}
+            {otherStatuses.map(({ user, updates }) => {
+                 const latestUpdate = updates[0];
+                 const ringColor = latestUpdate.isSponsored ? 'ring-yellow-500' : 'ring-green-500';
+
+                 return (
+                     <div key={user.id} className="flex-shrink-0 w-32 text-center">
+                        <div className={`relative w-32 h-52 rounded-lg overflow-hidden ring-2 ring-offset-2 ${ringColor}`}>
+                             <Image
+                                src={latestUpdate.image}
+                                alt={`Status from ${user.name}`}
+                                fill
+                                className="object-cover"
+                            />
+                             <Avatar className={`absolute top-2 left-2 w-8 h-8 border-2 ${ringColor}`}>
+                                 <AvatarImage src={user.avatar} />
+                                 <AvatarFallback>{user.name.charAt(0)}</AvatarFallback>
+                             </Avatar>
+                        </div>
+                         <p className="mt-1 text-sm font-medium truncate">{user.name}</p>
+                         {latestUpdate.isSponsored && <p className="text-xs text-yellow-600 font-semibold">Sponsored</p>}
+                     </div>
+                 );
+            })}
             
             {loading && (
                  <div className="flex-shrink-0 w-32 text-center">
@@ -148,7 +155,7 @@ export default function WorldMarketingPage() {
                     <Pencil className="w-6 h-6" />
                 </Link>
             </Button>
-            <Button asChild size="icon" className="rounded-2xl w-14 h-14 shadow-lg bg-[#25D366] hover:bg-[#1EBE57]">
+            <Button asChild size="icon" className="rounded-2xl w-14 h-14 shadow-lg bg-primary hover:bg-primary/90">
                 <Link href="/status/create?mode=camera">
                     <Camera className="w-6 h-6 text-white" />
                 </Link>
@@ -157,5 +164,3 @@ export default function WorldMarketingPage() {
     </div>
   );
 }
-
-    
