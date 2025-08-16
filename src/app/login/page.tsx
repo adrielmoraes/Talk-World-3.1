@@ -75,33 +75,27 @@ export default function LoginPage() {
     defaultValues: { phoneNumber: '', terms: false, countryCode: "1" },
   })
   
-  useEffect(() => {
+  const generateRecaptcha = () => {
     if (!window.recaptchaVerifier) {
-      // The container must be visible.
-      window.recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
-        'size': 'invisible',
-        'callback': (response: any) => {
-          // reCAPTCHA solved, allow signInWithPhoneNumber.
-          console.log("reCAPTCHA solved");
-        }
-      });
+        window.recaptchaVerifier = new RecaptchaVerifier(
+            auth,
+            'recaptcha-container',
+            {
+                size: 'invisible',
+                callback: (response: any) => {
+                    // reCAPTCHA solved, allow signInWithPhoneNumber.
+                    console.log('reCAPTCHA solved');
+                },
+            }
+        );
     }
-  }, []);
-
+  };
 
   const onSubmit = async (data: LoginFormValues) => {
     setIsLoading(true)
     
-    if (!window.recaptchaVerifier) {
-        toast({
-            variant: 'destructive',
-            title: 'Error',
-            description: 'reCAPTCHA not initialized. Please refresh the page.',
-        });
-        setIsLoading(false);
-        return;
-    }
-
+    generateRecaptcha();
+    
     const appVerifier = window.recaptchaVerifier!;
     
     // Format phone number to E.164 format
@@ -124,7 +118,7 @@ export default function LoginPage() {
       })
       // Reset reCAPTCHA if it fails
       // @ts-ignore
-      if (window.grecaptcha) {
+      if (window.grecaptcha && window.recaptchaVerifier) {
         // @ts-ignore
         window.recaptchaVerifier.render().then(widgetId => grecaptcha.reset(widgetId));
       }
