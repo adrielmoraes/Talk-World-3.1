@@ -10,32 +10,26 @@ import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { db } from '@/lib/firebase';
 import { collection, query, orderBy, onSnapshot, Timestamp } from 'firebase/firestore';
-import type { StatusUpdate as StatusDataType } from '@/lib/data';
+import type { StatusUpdate as StatusDataType, User } from '@/lib/data';
 import { useAuth } from '@/hooks/use-auth';
+import StatusViewer from '@/components/status-viewer';
 
 interface StatusUpdate extends StatusDataType {
   timestamp: Timestamp | Date;
 }
 
-function timeSince(date: Date) {
-  const seconds = Math.floor((new Date().getTime() - date.getTime()) / 1000);
-  let interval = seconds / 31536000;
-  if (interval > 1) return Math.floor(interval) + " years ago";
-  interval = seconds / 2592000;
-  if (interval > 1) return Math.floor(interval) + " months ago";
-  interval = seconds / 86400;
-  if (interval > 1) return Math.floor(interval) + " days ago";
-  interval = seconds / 3600;
-  if (interval > 1) return Math.floor(interval) + " hours ago";
-  interval = seconds / 60;
-  if (interval > 1) return Math.floor(interval) + " minutes ago";
-  return Math.floor(seconds) + " seconds ago";
+interface StatusGroup {
+  user: User;
+  updates: StatusUpdate[];
 }
 
 export default function WorldMarketingPage() {
   const [statuses, setStatuses] = useState<StatusUpdate[]>([]);
   const [loading, setLoading] = useState(true);
   const { userId } = useAuth();
+  const [isViewerOpen, setIsViewerOpen] = useState(false);
+  const [statusGroups, setStatusGroups] = useState<StatusGroup[]>([]);
+  const [activeStatusIndex, setActiveStatusIndex] = useState(0);
 
   useEffect(() => {
     const q = query(collection(db, 'statuses'), orderBy('timestamp', 'desc'));
@@ -43,15 +37,14 @@ export default function WorldMarketingPage() {
       const fetchedStatuses: StatusUpdate[] = [];
       querySnapshot.forEach((doc) => {
         const data = doc.data();
-        // Simple filter for 24 hours
         const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
         const statusTimestamp = (data.timestamp as Timestamp)?.toDate() || new Date();
-        if (statusTimestamp > twentyFourHoursAgo || data.isSponsored) { // Sponsored statuses don't expire in 24h
+        if (statusTimestamp > twentyFourHoursAgo || data.isSponsored) {
             fetchedStatuses.push({
               id: doc.id,
               userId: data.userId,
               image: data.imageUrl,
-              timestamp: data.timestamp,
+              timestamp: statusTimestamp,
               caption: data.caption,
               isSponsored: data.isSponsored,
             });
@@ -64,19 +57,41 @@ export default function WorldMarketingPage() {
     return () => unsubscribe();
   }, []);
 
-  const groupedUpdates = statuses.reduce((acc, status) => {
-    const user = users.find(u => u.id === status.userId) || users.find(u => u.id === '1');
-    if (user) {
-      if (!acc[user.id]) {
-        acc[user.id] = { user, updates: [] };
-      }
-      acc[user.id].updates.push(status);
-    }
-    return acc;
-  }, {} as Record<string, { user: any; updates: StatusUpdate[] }>);
-  
-  const myStatus = userId ? groupedUpdates[userId] : null;
-  const otherStatuses = Object.values(groupedUpdates).filter(g => g.user.id !== userId);
+  useEffect(() => {
+     const grouped = statuses.reduce((acc, status) => {
+        const user = users.find(u => u.id === status.userId) || users.find(u => u.id === '1');
+        if (user) {
+            if (!acc[user.id]) {
+                acc[user.id] = { user, updates: [] };
+            }
+            // Sort updates by timestamp ascending for correct viewing order
+            acc[user.id].updates.push(status);
+        }
+        return acc;
+    }, {} as Record<string, StatusGroup>);
+
+    Object.values(grouped).forEach(group => {
+      group.updates.sort((a,b) => (a.timestamp as Date).getTime() - (b.timestamp as Date).getTime());
+    });
+    
+    const myStatus = userId ? grouped[userId] : null;
+    const otherStatuses = Object.values(grouped).filter(g => g.user.id !== userId);
+    
+    const finalGroups = [];
+    if(myStatus) finalGroups.push(myStatus);
+    finalGroups.push(...otherStatuses);
+    
+    setStatusGroups(finalGroups);
+
+  }, [statuses, userId]);
+
+
+  const openStatusViewer = (startIndex: number) => {
+    setActiveStatusIndex(startIndex);
+    setIsViewerOpen(true);
+  }
+
+  const myStatus = userId ? statusGroups.find(g => g.user.id === userId) : null;
 
   return (
     <div className="relative min-h-[calc(100vh-3.5rem)] bg-background">
@@ -84,34 +99,49 @@ export default function WorldMarketingPage() {
         <div>
           <h2 className="text-xl font-bold mb-2">Status</h2>
           <div className="flex space-x-3 overflow-x-auto pb-4">
-             <Link href="/status/create?mode=photo">
-                <div className="flex-shrink-0 w-32 text-center">
+             {myStatus ? (
+                 <div
+                    onClick={() => openStatusViewer(0)}
+                    className="flex-shrink-0 w-32 text-center cursor-pointer"
+                  >
                     <div className="relative w-32 h-52 rounded-lg overflow-hidden bg-muted flex items-center justify-center">
-                        {myStatus ? (
-                             <Image
-                                src={myStatus.updates[0].image}
-                                alt="My Status"
-                                fill
-                                className="object-cover"
-                            />
-                        ) : (
-                             <div className="w-full h-full bg-muted"></div>
-                        )}
-
+                         <Image
+                            src={myStatus.updates[0].image}
+                            alt="My Status"
+                            fill
+                            className="object-cover"
+                        />
                         <div className="absolute bottom-2 right-2 bg-primary text-primary-foreground rounded-full p-1.5 border-2 border-background">
                             <Camera className="w-4 h-4" />
                         </div>
                     </div>
                      <p className="mt-1 text-sm font-medium">My status</p>
                 </div>
-            </Link>
+             ) : (
+                <Link href="/status/create?mode=photo">
+                    <div className="flex-shrink-0 w-32 text-center">
+                        <div className="relative w-32 h-52 rounded-lg overflow-hidden bg-muted flex items-center justify-center">
+                            <div className="absolute bottom-2 right-2 bg-primary text-primary-foreground rounded-full p-1.5 border-2 border-background">
+                                <Camera className="w-4 h-4" />
+                            </div>
+                        </div>
+                        <p className="mt-1 text-sm font-medium">My status</p>
+                    </div>
+                </Link>
+             )}
 
-            {otherStatuses.map(({ user, updates }) => {
-                 const latestUpdate = updates[0];
-                 const ringColor = latestUpdate.isSponsored ? 'ring-yellow-500' : 'ring-green-500';
+
+            {statusGroups.filter(g => g.user.id !== userId).map((group, index) => {
+                 const { user, updates } = group;
+                 const latestUpdate = updates[updates.length - 1]; // get latest for thumbnail
+                 const ringColor = latestUpdate.isSponsored ? 'ring-yellow-500' : 'ring-primary';
 
                  return (
-                     <div key={user.id} className="flex-shrink-0 w-32 text-center">
+                     <div
+                        key={user.id}
+                        onClick={() => openStatusViewer(myStatus ? index + 1 : index)}
+                        className="flex-shrink-0 w-32 text-center cursor-pointer"
+                      >
                         <div className={`relative w-32 h-52 rounded-lg overflow-hidden ring-2 ring-offset-2 ${ringColor}`}>
                              <Image
                                 src={latestUpdate.image}
@@ -139,7 +169,6 @@ export default function WorldMarketingPage() {
           </div>
         </div>
 
-        {/* This would be the channels section */}
         <div className="pt-4">
             <h2 className="text-xl font-bold mb-2">Channels</h2>
             <div className="text-center py-10 bg-muted/50 rounded-lg">
@@ -148,7 +177,6 @@ export default function WorldMarketingPage() {
         </div>
       </div>
 
-       {/* Floating Action Buttons */}
        <div className="absolute bottom-6 right-6 flex flex-col items-center gap-3">
              <Button asChild variant="secondary" size="icon" className="rounded-2xl shadow-lg w-12 h-12">
                 <Link href="/status/create?mode=text">
@@ -161,6 +189,14 @@ export default function WorldMarketingPage() {
                 </Link>
             </Button>
        </div>
+
+       {isViewerOpen && (
+        <StatusViewer
+          statusGroups={statusGroups}
+          initialGroupIndex={activeStatusIndex}
+          onClose={() => setIsViewerOpen(false)}
+        />
+      )}
     </div>
   );
 }
