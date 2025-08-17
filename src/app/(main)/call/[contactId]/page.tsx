@@ -6,7 +6,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { type User } from '@/lib/data';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
-import { Mic, MicOff, PhoneOff, Keypad, Volume2, UserPlus } from 'lucide-react';
+import { Mic, MicOff, PhoneOff, Hash, Volume2, UserPlus } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
@@ -218,7 +218,7 @@ export default function CallPage() {
                     </div>
                      <div className="flex flex-col items-center gap-2">
                         <Button variant="outline" size="icon" className="h-16 w-16 rounded-full">
-                            <Keypad className="h-7 w-7" />
+                            <Hash className="h-7 w-7" />
                         </Button>
                          <span className="text-sm">Keypad</span>
                     </div>
