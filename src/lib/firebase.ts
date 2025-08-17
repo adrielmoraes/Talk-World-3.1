@@ -4,14 +4,14 @@ import { getFirestore } from "firebase/firestore";
 import { getAuth } from "firebase/auth";
 import { getStorage } from "firebase/storage";
 
-// Your web app's Firebase configuration
+// Your web app's Firebase configuration, now driven by environment variables
 const firebaseConfig = {
-  "projectId": "talkfast",
-  "appId": "1:968488653669:web:fec98f9e1d37f31bfc478c",
-  "storageBucket": "talkfast.appspot.com",
-  "apiKey": "AIzaSyBTcIVk3j2NVG2sDH5Abqvue7E2Hihs-f4",
-  "authDomain": "talkfast.firebaseapp.com",
-  "messagingSenderId": "968488653669"
+  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
+  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
+  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
+  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID
 };
 
 // Initialize Firebase
