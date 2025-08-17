@@ -31,7 +31,7 @@ const navItems = [
 function MainLayoutContent({ children }: { children: ReactNode }) {
   const pathname = usePathname()
   const router = useRouter()
-  const { user, loading } = useAuth()
+  const { user, loading: authLoading, userData, userDataLoading } = useAuth()
 
   // Don't render layout for full-screen pages like status creation or calls
   const isFullScreenPage = pathname.startsWith('/status/create') || 
@@ -42,7 +42,8 @@ function MainLayoutContent({ children }: { children: ReactNode }) {
     return <>{children}</>;
   }
 
-  if (loading) {
+  // Wait for both authentication and user data to finish loading
+  if (authLoading || userDataLoading) {
     return (
       <div className="flex items-center justify-center h-screen bg-background">
         <div className="text-lg text-foreground">Loading...</div>
@@ -50,9 +51,16 @@ function MainLayoutContent({ children }: { children: ReactNode }) {
     )
   }
 
+  // If loading is finished and there's no user, redirect to login.
   if (!user) {
     router.push('/login')
     return null
+  }
+  
+  // If user is authenticated but has no profile data, redirect to setup.
+  if (user && !userData) {
+      router.push('/profile-setup');
+      return null;
   }
 
   const getHeaderTitle = () => {

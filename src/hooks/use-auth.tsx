@@ -7,12 +7,12 @@ import type { User as FirebaseUser } from 'firebase/auth';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { doc, getDoc, setDoc, onSnapshot } from 'firebase/firestore';
 import type { User } from '@/lib/data';
-import { useRouter } from 'next/navigation';
 
 interface AuthContextType {
   user: FirebaseUser | null;
   loading: boolean;
   userData: User | null;
+  userDataLoading: boolean;
   logout: () => Promise<void>;
   userId: string | null;
   updateUserData: (data: Partial<User>) => Promise<void>;
@@ -22,6 +22,7 @@ const AuthContext = createContext<AuthContextType>({
   user: null,
   loading: true,
   userData: null,
+  userDataLoading: true,
   logout: async () => {},
   userId: null,
   updateUserData: async () => {},
@@ -32,48 +33,41 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [loading, setLoading] = useState(true);
   const [userId, setUserId] = useState<string | null>(null);
   const [userData, setUserData] = useState<User | null>(null);
-  const router = useRouter();
+  const [userDataLoading, setUserDataLoading] = useState(true);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-      setLoading(true);
-      if (user) {
-        setUser(user);
-        setUserId(user.uid);
-        
-        // Listen for changes to the user's document
-        const userDocRef = doc(db, 'users', user.uid);
-        const unsubFromDoc = onSnapshot(userDocRef, (doc) => {
-          if (doc.exists()) {
-            setUserData(doc.data() as User);
-          } else {
-            // User is authenticated, but profile doesn't exist yet.
-            // Let the profile-setup page handle creation.
-            setUserData(null);
-            if (window.location.pathname !== '/profile-setup') {
-              router.push('/profile-setup');
-            }
-          }
-          setLoading(false);
-        });
-
-        // Detach the listener when the auth state changes
-        return () => unsubFromDoc();
-
-      } else {
-        setUser(null);
-        setUserId(null);
-        setUserData(null);
-        setLoading(false);
-      }
+    const unsubscribe = onAuthStateChanged(auth, (authUser) => {
+      setUser(authUser);
+      setUserId(authUser?.uid || null);
+      setLoading(false); // Auth loading is done
     });
-
     return () => unsubscribe();
-  }, [router]);
+  }, []);
+
+  useEffect(() => {
+    if (userId) {
+      setUserDataLoading(true);
+      const userDocRef = doc(db, 'users', userId);
+      const unsubscribe = onSnapshot(userDocRef, (doc) => {
+        if (doc.exists()) {
+          setUserData(doc.data() as User);
+        } else {
+          setUserData(null);
+        }
+        setUserDataLoading(false); // User data loading is done
+      });
+      return () => unsubscribe();
+    } else {
+      // Not logged in, so no user data to load
+      setUserData(null);
+      setUserDataLoading(false);
+    }
+  }, [userId]);
+
 
   const logout = async () => {
     await signOut(auth);
-    router.push('/login');
+    // State will clear via onAuthStateChanged listener
   };
   
   const updateUserData = async (data: Partial<User>) => {
@@ -86,7 +80,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, userData, logout, userId, updateUserData }}>
+    <AuthContext.Provider value={{ user, loading, userData, userDataLoading, logout, userId, updateUserData }}>
       {children}
     </AuthContext.Provider>
   );
