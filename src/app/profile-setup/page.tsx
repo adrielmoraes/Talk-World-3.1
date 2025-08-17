@@ -1,7 +1,7 @@
 
 'use client'
 
-import { useState, useRef, ChangeEvent } from "react";
+import { useState, useRef, ChangeEvent, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
@@ -36,7 +36,7 @@ const languageOptions = mockUsers.map(u => ({ value: u.language, label: u.langua
 
 
 export default function ProfileSetupPage() {
-  const { user, userId, loading: authLoading, updateUserData } = useAuth();
+  const { user, userId, loading: authLoading, updateUserData, userData } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -50,6 +50,13 @@ export default function ProfileSetupPage() {
       gender: "unspecified",
     },
   });
+  
+  // If user data already exists, redirect them away from setup
+  useEffect(() => {
+    if (!authLoading && userData) {
+        router.push('/chat');
+    }
+  }, [authLoading, userData, router]);
 
   const handleAvatarClick = () => {
     fileInputRef.current?.click();
@@ -111,7 +118,8 @@ export default function ProfileSetupPage() {
         description: "Welcome to Talk World!",
       });
       
-      router.push('/chat');
+      // The redirect will be handled by the useEffect that listens to userData
+      // router.push('/chat');
 
     } catch (error: any) {
       console.error("Profile setup failed:", error);
@@ -121,7 +129,7 @@ export default function ProfileSetupPage() {
     }
   };
   
-  if (authLoading) {
+  if (authLoading || !user) {
     return (
         <div className="flex min-h-screen items-center justify-center bg-muted/40 p-4">
             <Loader2 className="h-10 w-10 animate-spin text-primary" />
@@ -129,12 +137,7 @@ export default function ProfileSetupPage() {
     )
   }
 
-   if (!user) {
-    // If not authenticated, redirect to login
-    router.push('/login');
-    return null; // Render nothing while redirecting
-  }
-
+  // If user is logged in, but we are still here, it means userData is null, so show the form.
   return (
     <div className="flex min-h-screen items-center justify-center bg-muted/40 p-4">
       <Card className="w-full max-w-lg shadow-lg rounded-2xl">
