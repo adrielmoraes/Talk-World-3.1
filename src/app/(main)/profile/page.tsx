@@ -5,8 +5,8 @@ import { useState, useEffect } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { marketplaceAds, users as mockUsers } from "@/lib/data";
-import { Edit, Star, Camera, Save, X, Phone, Mail, Languages } from "lucide-react";
+import { marketplaceAds } from "@/lib/data";
+import { Edit, Star, Camera, Save, X, Phone, Mail, Languages, Smile, User as UserIcon } from "lucide-react";
 import Image from "next/image";
 import { useAuth } from "@/hooks/use-auth";
 import { Input } from "@/components/ui/input";
@@ -46,6 +46,9 @@ export default function ProfilePage() {
   const displayEmail = user.email || "user@example.com";
   const displayPhone = user.phoneNumber || "No phone number linked";
   const displayLanguage = userData.languageFullName;
+  const displayAge = userData.age ? `${userData.age} years old` : 'Not specified';
+  const displayGender = userData.gender.charAt(0).toUpperCase() + userData.gender.slice(1);
+
 
   const handleEditToggle = () => {
     if (isEditing) {
@@ -55,8 +58,16 @@ export default function ProfilePage() {
   }
 
   const handleSave = async () => {
-    setDisplayName(tempDisplayName);
+    if (!tempDisplayName.trim()) {
+        toast({
+            variant: "destructive",
+            title: "Invalid Name",
+            description: "Display name cannot be empty.",
+        });
+        return;
+    }
     await updateUserData({ name: tempDisplayName });
+    setDisplayName(tempDisplayName);
     toast({
         title: "Profile Updated",
         description: "Your information has been saved successfully.",
@@ -106,7 +117,7 @@ export default function ProfilePage() {
         </CardHeader>
         <CardContent className="pt-6">
             <div className="border rounded-lg p-4 space-y-4">
-                 <h3 className="text-lg font-semibold mb-2">Contact Information</h3>
+                 <h3 className="text-lg font-semibold mb-2">User Information</h3>
                  <div className="flex items-center gap-4">
                     <Mail className="w-5 h-5 text-muted-foreground" />
                     <span className="flex-1 text-muted-foreground">{displayEmail}</span>
@@ -120,6 +131,16 @@ export default function ProfilePage() {
                  <div className="flex items-center gap-4">
                     <Languages className="w-5 h-5 text-muted-foreground" />
                     <span className="flex-1 text-muted-foreground">{displayLanguage}</span>
+                 </div>
+                 <Separator />
+                 <div className="flex items-center gap-4">
+                    <UserIcon className="w-5 h-5 text-muted-foreground" />
+                    <span className="flex-1 text-muted-foreground">{displayAge}</span>
+                 </div>
+                 <Separator />
+                 <div className="flex items-center gap-4">
+                    <Smile className="w-5 h-5 text-muted-foreground" />
+                    <span className="flex-1 text-muted-foreground">{displayGender} Voice</span>
                  </div>
             </div>
 

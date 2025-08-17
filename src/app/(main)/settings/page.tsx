@@ -9,19 +9,22 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChevronRight, Bell, Lock, HelpCircle, LogOut, Languages, KeyRound, Database, Smile } from 'lucide-react';
 import Link from 'next/link';
-import { users as mockUsers } from '@/lib/data'; // for language full name mapping
+import { users as mockUsers } from '@/lib/data';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { Separator } from '@/components/ui/separator';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Label } from '@/components/ui/label';
 
+const languageOptions = mockUsers.map(u => ({ value: u.language, label: u.languageFullName }))
+  .filter((value, index, self) => self.findIndex(t => t.value === value.value) === index);
+
 export default function SettingsPage() {
     const { user, userData, logout, updateUserData, loading } = useAuth();
     const router = useRouter();
     const { toast } = useToast();
     
-    const [language, setLanguage] = useState(userData?.language || 'en');
+    const [language, setLanguage] = useState(userData?.language || '');
     const [gender, setGender] = useState(userData?.gender || 'unspecified');
 
     useEffect(() => {
@@ -37,13 +40,13 @@ export default function SettingsPage() {
     };
     
     const handleLanguageChange = async (value: string) => {
-        const selectedUser = mockUsers.find(u => u.language === value);
-        if (selectedUser) {
+        const selectedLanguage = languageOptions.find(lang => lang.value === value);
+        if (selectedLanguage) {
             setLanguage(value);
-            await updateUserData({ language: value, languageFullName: selectedUser.languageFullName });
+            await updateUserData({ language: value, languageFullName: selectedLanguage.label });
             toast({
                 title: 'Language Updated',
-                description: `Your primary language is now ${selectedUser?.languageFullName}.`,
+                description: `Your primary language is now ${selectedLanguage.label}.`,
             });
         }
     }
@@ -52,8 +55,8 @@ export default function SettingsPage() {
         setGender(value);
         await updateUserData({ gender: value });
         toast({
-            title: 'Gender Updated',
-            description: `Your voice will now be synthesized based on your selection.`,
+            title: 'Voice Updated',
+            description: `Your synthesized voice is now set to ${value}.`,
         });
     }
 
@@ -113,11 +116,9 @@ export default function SettingsPage() {
                                         <SelectValue placeholder="Select language" />
                                     </SelectTrigger>
                                     <SelectContent>
-                                        <SelectItem value="en">English</SelectItem>
-                                        <SelectItem value="es">Español</SelectItem>
-                                        <SelectItem value="fr">Français</SelectItem>
-                                        <SelectItem value="de">Deutsch</SelectItem>
-                                        <SelectItem value="pt">Português</SelectItem>
+                                        {languageOptions.map(lang => (
+                                          <SelectItem key={lang.value} value={lang.value}>{lang.label}</SelectItem>
+                                        ))}
                                     </SelectContent>
                                 </Select>
                             </div>
@@ -128,7 +129,7 @@ export default function SettingsPage() {
                                     <h3 className="font-semibold text-base">Synthesized Voice Gender</h3>
                                     <p className="text-sm text-muted-foreground">Choose the voice for translations.</p>
                                 </div>
-                                <RadioGroup value={gender} onValueChange={handleGenderChange} className="flex flex-col space-y-2">
+                                <RadioGroup value={gender} onValueChange={(val) => handleGenderChange(val as 'male' | 'female' | 'unspecified')} className="flex flex-col space-y-2">
                                     <div className="flex items-center space-x-2">
                                         <RadioGroupItem value="male" id="male" />
                                         <Label htmlFor="male">Male</Label>
