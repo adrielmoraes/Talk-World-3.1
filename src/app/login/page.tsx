@@ -1,13 +1,14 @@
 
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { auth } from '@/lib/firebase'
-import { RecaptchaVerifier, signInWithPhoneNumber } from 'firebase/auth'
+import { auth, db } from '@/lib/firebase'
+import { RecaptchaVerifier, signInWithPhoneNumber, type ConfirmationResult } from 'firebase/auth'
+import { doc, getDoc } from 'firebase/firestore'
 import { useToast } from '@/hooks/use-toast'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
@@ -18,6 +19,7 @@ import Logo from '@/components/logo'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Checkbox } from '@/components/ui/checkbox'
 import Link from 'next/link'
+import { useAuth } from '@/hooks/use-auth'
 
 const countries = [
     { code: '1', name: 'USA', flag: '🇺🇸' },
@@ -47,179 +49,289 @@ const countries = [
     { code: '34', name: 'Spain', flag: '🇪🇸' },
 ];
 
-
-const loginFormSchema = z.object({
+const phoneFormSchema = z.object({
   countryCode: z.string({ required_error: "Please select a country."}),
   phoneNumber: z.string().min(5, { message: 'Please enter a valid phone number.' }),
   terms: z.boolean().refine(val => val === true, {
     message: "You must accept the terms to continue.",
   }),
 })
+type PhoneFormValues = z.infer<typeof phoneFormSchema>
 
-type LoginFormValues = z.infer<typeof loginFormSchema>
+const otpFormSchema = z.object({
+  otp: z.string().length(6, { message: 'Your code must be 6 digits.' }),
+})
+type OtpFormValues = z.infer<typeof otpFormSchema>
 
-declare global {
-    interface Window {
-        recaptchaVerifier?: RecaptchaVerifier;
-        confirmationResult?: any;
-    }
-}
 
 export default function LoginPage() {
   const router = useRouter()
   const { toast } = useToast()
+  const { user, loading } = useAuth();
+  
   const [isLoading, setIsLoading] = useState(false)
+  const [step, setStep] = useState<'phone' | 'otp'>('phone')
+  const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
+  const [phoneNumber, setPhoneNumber] = useState('');
 
-  const form = useForm<LoginFormValues>({
-    resolver: zodResolver(loginFormSchema),
+  // Redirect if user is already logged in
+  useEffect(() => {
+    if (!loading && user) {
+        router.push('/chat');
+    }
+  }, [user, loading, router]);
+
+
+  const phoneForm = useForm<PhoneFormValues>({
+    resolver: zodResolver(phoneFormSchema),
     defaultValues: { phoneNumber: '', terms: false, countryCode: "1" },
   })
+
+  const otpForm = useForm<OtpFormValues>({
+    resolver: zodResolver(otpFormSchema),
+    defaultValues: { otp: '' },
+  })
   
-  const generateRecaptcha = () => {
+  const setupRecaptcha = () => {
     if (!window.recaptchaVerifier) {
-        window.recaptchaVerifier = new RecaptchaVerifier(
-            auth,
-            'recaptcha-container',
-            {
-                size: 'invisible',
-                callback: (response: any) => {
-                    // reCAPTCHA solved, allow signInWithPhoneNumber.
-                    console.log('reCAPTCHA solved');
-                },
-            }
-        );
+      window.recaptchaVerifier = new RecaptchaVerifier(
+        auth,
+        'recaptcha-container',
+        { 'size': 'invisible' }
+      );
     }
   };
 
-  const onSubmit = async (data: LoginFormValues) => {
-    setIsLoading(true)
-    
-    generateRecaptcha();
+  const onPhoneSubmit = async (data: PhoneFormValues) => {
+    setIsLoading(true);
+    setupRecaptcha();
     
     const appVerifier = window.recaptchaVerifier!;
-    
-    // Format phone number to E.164 format
-    const phoneNumberE164 = `+${data.countryCode}${data.phoneNumber.replace(/\D/g, '')}`
+    const fullPhoneNumber = `+${data.countryCode}${data.phoneNumber.replace(/\D/g, '')}`;
+    setPhoneNumber(fullPhoneNumber);
 
     try {
-      const confirmationResult = await signInWithPhoneNumber(auth, phoneNumberE164, appVerifier)
-      window.confirmationResult = confirmationResult
-      localStorage.setItem('phoneNumberForVerification', phoneNumberE164); // Store for resend
-      router.push('/verify')
+      const result = await signInWithPhoneNumber(auth, fullPhoneNumber, appVerifier);
+      setConfirmationResult(result);
+      setStep('otp');
       toast({
         title: 'Verification code sent!',
         description: 'Check your phone for the OTP code.',
-      })
+      });
     } catch (error: any) {
-      console.error("Error sending OTP: ", error)
+      console.error("Error sending OTP: ", error);
       toast({
         variant: 'destructive',
         title: 'Error',
         description: error.message || 'Failed to send verification code. Please try again.',
-      })
-      // Reset reCAPTCHA if it fails
-      // @ts-ignore
-      if (window.grecaptcha && window.recaptchaVerifier) {
-        // @ts-ignore
+      });
+       if (typeof window.grecaptcha !== 'undefined' && window.recaptchaVerifier) {
         window.grecaptcha.reset(window.recaptchaVerifier.widgetId);
       }
     } finally {
-      setIsLoading(false)
+      setIsLoading(false);
     }
   }
 
-  const selectedCountryCode = form.watch('countryCode');
+  const onOtpSubmit = async (data: OtpFormValues) => {
+    if (!confirmationResult) return;
+    setIsLoading(true);
+
+    try {
+      const result = await confirmationResult.confirm(data.otp);
+      const user = result.user;
+
+      // Check if user has a profile document in Firestore
+      const userDocRef = doc(db, "users", user.uid);
+      const userDoc = await getDoc(userDocRef);
+
+      if (userDoc.exists()) {
+        // User exists, go to main app
+        toast({ title: "Welcome back!" });
+        router.push('/chat');
+      } else {
+        // New user, go to profile setup
+        toast({ title: 'Success!', description: 'Phone number verified. Please set up your profile.' });
+        router.push('/profile-setup');
+      }
+
+    } catch (error: any) {
+      console.error("Error verifying OTP: ", error);
+      toast({
+        variant: 'destructive',
+        title: 'Error',
+        description: error.code === 'auth/code-expired' 
+          ? 'The code has expired. Please request a new one.' 
+          : 'Invalid verification code. Please try again.',
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const selectedCountryCode = phoneForm.watch('countryCode');
+
+  if (loading || (!loading && user)) {
+     return (
+      <div className="flex min-h-screen items-center justify-center bg-muted/40 p-4">
+        <Loader2 className="h-10 w-10 animate-spin text-primary" />
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-muted/40 p-4">
+      <div id="recaptcha-container"></div>
       <Card className="w-full max-w-md shadow-2xl rounded-2xl">
         <CardHeader className="text-center">
             <div className="mx-auto bg-primary rounded-full p-2 w-20 h-20 flex items-center justify-center -mt-16 border-4 border-background">
                 <Logo className="text-primary-foreground h-12 w-12"/>
             </div>
-          <CardTitle className="text-3xl font-bold mt-4">Welcome to Talk World</CardTitle>
-          <CardDescription>The app that breaks language barriers. Please confirm your country and enter your phone number.</CardDescription>
+          {step === 'phone' ? (
+            <>
+              <CardTitle className="text-3xl font-bold mt-4">Welcome to Talk World</CardTitle>
+              <CardDescription>The app that breaks language barriers. Please confirm your country and enter your phone number.</CardDescription>
+            </>
+          ) : (
+            <>
+              <CardTitle className="text-3xl font-bold mt-4">Verification</CardTitle>
+              <CardDescription>Enter the 6-digit code sent to {phoneNumber}.</CardDescription>
+            </>
+          )}
         </CardHeader>
-        <CardContent>
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-              <div className="flex gap-2">
-                 <FormField
-                    control={form.control}
-                    name="countryCode"
-                    render={({ field }) => (
-                      <FormItem className="w-2/5">
-                        <FormLabel>Country</FormLabel>
-                         <Select onValueChange={field.onChange} defaultValue={field.value}>
-                            <FormControl>
-                              <SelectTrigger>
-                                <SelectValue asChild>
-                                  <span className="flex items-center gap-2">
-                                    {countries.find(c => c.code === selectedCountryCode)?.flag}
-                                    (+{selectedCountryCode})
-                                  </span>
-                                </SelectValue>
-                              </SelectTrigger>
-                            </FormControl>
-                            <SelectContent>
-                              {countries.map(c => (
-                                <SelectItem key={`${c.code}-${c.name}`} value={c.code}>
-                                  <span className="flex items-center gap-2">{c.flag} {c.name} (+{c.code})</span>
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="phoneNumber"
-                    render={({ field }) => (
-                      <FormItem className="flex-1">
-                        <FormLabel>Phone Number</FormLabel>
-                        <FormControl>
-                          <Input placeholder="Your phone number" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-              </div>
 
-               <FormField
-                control={form.control}
-                name="terms"
-                render={({ field }) => (
-                  <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4 shadow-sm">
-                    <FormControl>
-                      <Checkbox
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                    </FormControl>
-                    <div className="space-y-1 leading-none">
-                      <FormLabel>
-                         I agree to the <Link href="#" className="text-primary hover:underline">Terms of Service</Link> and <Link href="#" className="text-primary hover:underline">Privacy Policy</Link>.
-                      </FormLabel>
-                       <FormMessage />
-                    </div>
-                  </FormItem>
-                )}
-              />
-              <Button type="submit" className="w-full text-lg h-12" disabled={isLoading}>
-                {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Agree and Continue
-              </Button>
-            </form>
-          </Form>
-        </CardContent>
-         <CardFooter className="text-center text-xs text-muted-foreground">
-            <p>We will send you an SMS to verify your phone number. Message and data rates may apply.</p>
+        {step === 'phone' ? (
+            <CardContent>
+            <Form {...phoneForm}>
+                <form onSubmit={phoneForm.handleSubmit(onPhoneSubmit)} className="space-y-4">
+                <div className="flex gap-2">
+                    <FormField
+                        control={phoneForm.control}
+                        name="countryCode"
+                        render={({ field }) => (
+                        <FormItem className="w-2/5">
+                            <FormLabel>Country</FormLabel>
+                            <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                <FormControl>
+                                <SelectTrigger>
+                                    <SelectValue asChild>
+                                    <span className="flex items-center gap-2">
+                                        {countries.find(c => c.code === selectedCountryCode)?.flag}
+                                        (+{selectedCountryCode})
+                                    </span>
+                                    </SelectValue>
+                                </SelectTrigger>
+                                </FormControl>
+                                <SelectContent>
+                                {countries.map(c => (
+                                    <SelectItem key={`${c.code}-${c.name}`} value={c.code}>
+                                    <span className="flex items-center gap-2">{c.flag} {c.name} (+{c.code})</span>
+                                    </SelectItem>
+                                ))}
+                                </SelectContent>
+                            </Select>
+                            <FormMessage />
+                        </FormItem>
+                        )}
+                    />
+                    <FormField
+                        control={phoneForm.control}
+                        name="phoneNumber"
+                        render={({ field }) => (
+                        <FormItem className="flex-1">
+                            <FormLabel>Phone Number</FormLabel>
+                            <FormControl>
+                            <Input placeholder="Your phone number" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                        </FormItem>
+                        )}
+                    />
+                </div>
+
+                <FormField
+                    control={phoneForm.control}
+                    name="terms"
+                    render={({ field }) => (
+                    <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4 shadow-sm">
+                        <FormControl>
+                        <Checkbox
+                            checked={field.value}
+                            onCheckedChange={field.onChange}
+                        />
+                        </FormControl>
+                        <div className="space-y-1 leading-none">
+                        <FormLabel>
+                            I agree to the <Link href="#" className="text-primary hover:underline">Terms of Service</Link> and <Link href="#" className="text-primary hover:underline">Privacy Policy</Link>.
+                        </FormLabel>
+                        <FormMessage />
+                        </div>
+                    </FormItem>
+                    )}
+                />
+                <Button type="submit" className="w-full text-lg h-12" disabled={isLoading}>
+                    {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    Agree and Continue
+                </Button>
+                </form>
+            </Form>
+            </CardContent>
+        ) : (
+            <CardContent>
+                <Form {...otpForm}>
+                    <form onSubmit={otpForm.handleSubmit(onOtpSubmit)} className="space-y-6">
+                        <FormField
+                            control={otpForm.control}
+                            name="otp"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Verification Code</FormLabel>
+                                    <FormControl>
+                                        <Input placeholder="Enter 6-digit code" {...field} maxLength={6} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                        <Button type="submit" className="w-full text-lg h-12" disabled={isLoading}>
+                            {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            Verify & Continue
+                        </Button>
+                    </form>
+                </Form>
+            </CardContent>
+        )}
+
+        <CardFooter className="flex flex-col items-center justify-center text-xs text-muted-foreground gap-2">
+            {step === 'phone' ? (
+                <p>We will send you an SMS to verify your phone number. Message and data rates may apply.</p>
+            ) : (
+                <>
+                 <p>Didn't receive the code?</p>
+                  <Button
+                      variant="link"
+                      type="button"
+                      onClick={() => {
+                        phoneForm.handleSubmit(onPhoneSubmit)();
+                      }}
+                      disabled={isLoading}
+                      className="font-semibold p-0 h-auto"
+                  >
+                      Resend Code
+                  </Button>
+                   <Button
+                      variant="link"
+                      type="button"
+                      onClick={() => setStep('phone')}
+                      disabled={isLoading}
+                      className="text-xs p-0 h-auto mt-2"
+                  >
+                      Change phone number
+                  </Button>
+                </>
+            )}
          </CardFooter>
       </Card>
-      <div id="recaptcha-container"></div>
     </div>
   )
 }
