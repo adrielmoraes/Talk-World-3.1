@@ -47,22 +47,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         if (userDoc.exists()) {
           setUserData(userDoc.data() as User);
         } else {
-          // Create a new profile for a new user if it doesn't exist
-          const newUserProfile: User = {
-            id: user.uid,
-            name: user.displayName || '',
-            avatar: user.photoURL || `https://placehold.co/100x100.png?text=${(user.displayName || 'U').charAt(0)}`,
-            language: 'en',
-            languageFullName: 'English',
-            gender: 'unspecified',
-            age: undefined,
-          };
-          try {
-            await setDoc(userDocRef, newUserProfile);
-            setUserData(newUserProfile);
-          } catch (error) {
-              console.error("Failed to create new user document:", error);
-          }
+          // If doc doesn't exist, it means user is new and on the profile-setup page.
+          // We will let the profile-setup page handle the creation of the document.
+          // Setting userData to null ensures we know they need to setup their profile.
+          setUserData(null);
         }
 
       } else {
@@ -86,9 +74,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const updateUserData = async (data: Partial<User>) => {
     if (userId) {
         const userDocRef = doc(db, 'users', userId);
+        // This will create the document if it doesn't exist, or merge if it does.
         await setDoc(userDocRef, data, { merge: true });
+
         // Update local state by fetching the latest merged data from the server
-        // This ensures the local state is always consistent with the database.
         const updatedDoc = await getDoc(userDocRef);
         if (updatedDoc.exists()) {
             setUserData(updatedDoc.data() as User);

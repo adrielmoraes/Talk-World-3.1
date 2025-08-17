@@ -36,7 +36,7 @@ const languageOptions = mockUsers.map(u => ({ value: u.language, label: u.langua
 
 
 export default function ProfileSetupPage() {
-  const { user, userId, userData, loading: authLoading, updateUserData } = useAuth();
+  const { user, userId, loading: authLoading, updateUserData } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -50,19 +50,6 @@ export default function ProfileSetupPage() {
       gender: "unspecified",
     },
   });
-
-  useEffect(() => {
-    if (userData) {
-      form.reset({
-        name: userData.name || user?.displayName || "",
-        language: userData.language,
-        gender: userData.gender,
-        age: userData.age,
-      });
-      setAvatarPreview(userData.avatar || user?.photoURL || null);
-    }
-  }, [userData, user, form]);
-
 
   const handleAvatarClick = () => {
     fileInputRef.current?.click();
@@ -88,7 +75,7 @@ export default function ProfileSetupPage() {
     setIsSubmitting(true);
 
     try {
-      let avatarUrl = userData?.avatar || user?.photoURL || `https://placehold.co/100x100.png?text=${data.name.charAt(0)}`;
+      let avatarUrl = `https://placehold.co/100x100.png?text=${data.name.charAt(0)}`;
       const avatarFile = data.avatarFile as File | undefined;
 
       if (avatarFile) {
@@ -105,7 +92,7 @@ export default function ProfileSetupPage() {
       
       const selectedLanguage = languageOptions.find(lang => lang.value === data.language);
 
-      // Then update user data in Firestore
+      // Then create/update user data in Firestore
       await updateUserData({
         id: userId,
         name: data.name,
