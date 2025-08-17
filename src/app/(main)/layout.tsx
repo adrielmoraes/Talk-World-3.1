@@ -19,6 +19,7 @@ import { AuthProvider, useAuth } from '@/hooks/use-auth'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import Logo from '@/components/logo'
+import { Loader2 } from 'lucide-react'
 
 const navItems = [
   { href: '/chat', icon: MessageSquare, label: 'Chat' },
@@ -34,12 +35,14 @@ function MainLayoutContent({ children }: { children: ReactNode }) {
   const { user, loading: authLoading, userData, userDataLoading } = useAuth()
 
   useEffect(() => {
-    // Only perform redirects once both loading states are false
+    // This is the gatekeeper for the main app.
+    // It waits until all loading is finished before making a decision.
     if (!authLoading && !userDataLoading) {
       if (!user) {
+        // If there's no user, they should be at the login page.
         router.push('/login');
       } else if (!userData) {
-        // If user is authenticated but has no data, they need to setup their profile.
+        // If there's a user but no profile data, they must set it up.
         router.push('/profile-setup');
       }
     }
@@ -54,12 +57,12 @@ function MainLayoutContent({ children }: { children: ReactNode }) {
     return <>{children}</>;
   }
 
-  // While auth or user data is loading, or if there's no user/userData yet (and the useEffect hasn't redirected), show a loading screen.
-  // This prevents rendering the main layout for a split second before a redirect.
+  // While auth or user data is loading, or if the useEffect hasn't redirected yet, show a loading screen.
+  // This is the crucial part that prevents rendering the layout for a split second before a redirect.
   if (authLoading || userDataLoading || !user || !userData) {
     return (
       <div className="flex items-center justify-center h-screen bg-background">
-        <div className="text-lg text-foreground">Loading...</div>
+        <Loader2 className="h-10 w-10 animate-spin text-primary" />
       </div>
     )
   }

@@ -51,13 +51,16 @@ export default function ProfileSetupPage() {
     },
   });
   
-  // If user data already exists, redirect them away from setup
   useEffect(() => {
     // This effect ensures that if a user with a profile somehow lands here, they are sent away.
     if (!authLoading && !userDataLoading && userData) {
         router.push('/chat');
     }
-  }, [authLoading, userDataLoading, userData, router]);
+     // Redirect to login if there's no authenticated user at all
+    if (!authLoading && !user) {
+      router.push('/login');
+    }
+  }, [authLoading, userDataLoading, user, userData, router]);
 
   const handleAvatarClick = () => {
     fileInputRef.current?.click();
@@ -119,30 +122,27 @@ export default function ProfileSetupPage() {
         description: "Welcome to Talk World! Redirecting...",
       });
       
-      // After successfully setting the data, MainLayout's useEffect will handle the redirect
-      // because `userData` will no longer be null. We don't need to push the router here.
-      // This prevents the race condition.
+      // After successfully setting the data, the main redirect logic
+      // in the root page or main layout will handle sending the user to '/chat'.
+      // We explicitly push here to make it immediate.
+      router.push('/chat');
 
     } catch (error: any) {
       console.error("Profile setup failed:", error);
       toast({ variant: 'destructive', title: 'Error', description: `Failed to set up profile: ${error.message}` });
-      setIsSubmitting(false); // Only set submitting to false on error, on success we wait for redirect.
+      setIsSubmitting(false);
     }
   };
   
-  if (authLoading || (!authLoading && !userDataLoading && userData) || isSubmitting) {
-    // Show loader if:
-    // 1. Auth is loading
-    // 2. We're not loading but a user with data landed here (they will be redirected by useEffect)
-    // 3. The form is currently being submitted
+  if (authLoading || userDataLoading || isSubmitting) {
     return (
         <div className="flex min-h-screen items-center justify-center bg-muted/40 p-4">
             <Loader2 className="h-10 w-10 animate-spin text-primary" />
         </div>
     )
   }
-
-  // If we reach here, it means loading is done and userData is null, so show the form.
+  
+  // If we reach here, user is authenticated but has no data. Show the form.
   return (
     <div className="flex min-h-screen items-center justify-center bg-muted/40 p-4">
       <Card className="w-full max-w-lg shadow-lg rounded-2xl">
