@@ -1,7 +1,7 @@
 
 'use client'
 
-import type { ReactNode } from 'react'
+import { type ReactNode, useEffect } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import {
@@ -33,6 +33,17 @@ function MainLayoutContent({ children }: { children: ReactNode }) {
   const router = useRouter()
   const { user, loading: authLoading, userData, userDataLoading } = useAuth()
 
+  useEffect(() => {
+    // Only perform redirects once both loading states are false
+    if (!authLoading && !userDataLoading) {
+      if (!user) {
+        router.push('/login');
+      } else if (!userData) {
+        router.push('/profile-setup');
+      }
+    }
+  }, [user, userData, authLoading, userDataLoading, router]);
+
   // Don't render layout for full-screen pages like status creation or calls
   const isFullScreenPage = pathname.startsWith('/status/create') || 
                            pathname.startsWith('/call/') || 
@@ -43,24 +54,12 @@ function MainLayoutContent({ children }: { children: ReactNode }) {
   }
 
   // Wait for both authentication and user data to finish loading
-  if (authLoading || userDataLoading) {
+  if (authLoading || userDataLoading || !user || !userData) {
     return (
       <div className="flex items-center justify-center h-screen bg-background">
         <div className="text-lg text-foreground">Loading...</div>
       </div>
     )
-  }
-
-  // If loading is finished and there's no user, redirect to login.
-  if (!user) {
-    router.push('/login')
-    return null
-  }
-  
-  // If user is authenticated but has no profile data, redirect to setup.
-  if (user && !userData) {
-      router.push('/profile-setup');
-      return null;
   }
 
   const getHeaderTitle = () => {
