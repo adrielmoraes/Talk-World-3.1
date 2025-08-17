@@ -53,7 +53,7 @@ export default function ProfileSetupPage() {
   
   // If user data already exists, redirect them away from setup
   useEffect(() => {
-    // Only redirect if loading is finished and we have definitive data
+    // This effect ensures that if a user with a profile somehow lands here, they are sent away.
     if (!authLoading && !userDataLoading && userData) {
         router.push('/chat');
     }
@@ -116,22 +116,25 @@ export default function ProfileSetupPage() {
 
       toast({
         title: "Profile Created!",
-        description: "Welcome to Talk World!",
+        description: "Welcome to Talk World! Redirecting...",
       });
       
-      // The redirect is now handled by the useEffect that listens to userData,
-      // which will fire once the new userData is set by the hook's onSnapshot listener.
-      // router.push('/chat');
+      // After successfully setting the data, MainLayout's useEffect will handle the redirect
+      // because `userData` will no longer be null. We don't need to push the router here.
+      // This prevents the race condition.
 
     } catch (error: any) {
       console.error("Profile setup failed:", error);
       toast({ variant: 'destructive', title: 'Error', description: `Failed to set up profile: ${error.message}` });
-    } finally {
-      setIsSubmitting(false);
+      setIsSubmitting(false); // Only set submitting to false on error, on success we wait for redirect.
     }
   };
   
-  if (authLoading || userDataLoading || (!authLoading && !userDataLoading && userData)) {
+  if (authLoading || (!authLoading && !userDataLoading && userData) || isSubmitting) {
+    // Show loader if:
+    // 1. Auth is loading
+    // 2. We're not loading but a user with data landed here (they will be redirected by useEffect)
+    // 3. The form is currently being submitted
     return (
         <div className="flex min-h-screen items-center justify-center bg-muted/40 p-4">
             <Loader2 className="h-10 w-10 animate-spin text-primary" />
