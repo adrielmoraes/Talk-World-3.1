@@ -7,6 +7,7 @@ import type { User as FirebaseUser } from 'firebase/auth';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import type { User } from '@/lib/data';
+import { useRouter } from 'next/navigation';
 
 interface AuthContextType {
   user: FirebaseUser | null;
@@ -47,12 +48,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         if (userDoc.exists()) {
           setUserData(userDoc.data() as User);
         } else {
-          // If doc doesn't exist, it means user is new and on the profile-setup page.
-          // We will let the profile-setup page handle the creation of the document.
-          // Setting userData to null ensures we know they need to setup their profile.
+          // If the user doc does not exist, userData will be null.
+          // The app will redirect to /profile-setup where the document will be created.
           setUserData(null);
         }
-
       } else {
         setUser(null);
         setUserId(null);
@@ -66,9 +65,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const logout = async () => {
     await signOut(auth);
-    setUser(null);
-    setUserId(null);
-    setUserData(null);
   };
   
   const updateUserData = async (data: Partial<User>) => {
@@ -77,11 +73,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         // This will create the document if it doesn't exist, or merge if it does.
         await setDoc(userDocRef, data, { merge: true });
 
-        // Update local state by fetching the latest merged data from the server
-        const updatedDoc = await getDoc(userDocRef);
-        if (updatedDoc.exists()) {
-            setUserData(updatedDoc.data() as User);
-        }
+        // Update local state immediately after writing to Firestore
+        setUserData(prevData => ({ ...(prevData as User), ...data }));
     }
   }
 

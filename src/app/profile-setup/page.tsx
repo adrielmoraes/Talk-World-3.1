@@ -1,7 +1,7 @@
 
 'use client'
 
-import { useState, useRef, ChangeEvent, useEffect } from "react";
+import { useState, useRef, ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
@@ -69,7 +69,8 @@ export default function ProfileSetupPage() {
 
   const onSubmit = async (data: ProfileSetupValues) => {
     if (!userId || !auth.currentUser) {
-      toast({ variant: 'destructive', title: 'Error', description: 'No user session found.' });
+      toast({ variant: 'destructive', title: 'Error', description: 'No user session found. Please try logging in again.' });
+      router.push('/login');
       return;
     }
     setIsSubmitting(true);
@@ -92,7 +93,7 @@ export default function ProfileSetupPage() {
       
       const selectedLanguage = languageOptions.find(lang => lang.value === data.language);
 
-      // Then create/update user data in Firestore
+      // Now create the user document in Firestore with all the data
       await updateUserData({
         id: userId,
         name: data.name,
@@ -101,6 +102,8 @@ export default function ProfileSetupPage() {
         languageFullName: selectedLanguage?.label || 'English',
         gender: data.gender,
         age: data.age,
+        rating: 0,
+        reviews: 0,
       });
 
       toast({
@@ -124,6 +127,12 @@ export default function ProfileSetupPage() {
             <Loader2 className="h-10 w-10 animate-spin text-primary" />
         </div>
     )
+  }
+
+   if (!user) {
+    // If not authenticated, redirect to login
+    router.push('/login');
+    return null; // Render nothing while redirecting
   }
 
   return (
