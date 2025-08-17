@@ -14,7 +14,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { db, storage } from '@/lib/firebase';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import { ref, uploadString, getDownloadURL, uploadBytes } from 'firebase/storage';
-import { toPng } from 'html-to-image';
+import { toBlob } from 'html-to-image';
 import { Textarea } from '@/components/ui/textarea';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
@@ -64,6 +64,8 @@ function CreateStatusPageContent() {
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [videoPreview, setVideoPreview] = useState<string | null>(null);
   const [videoBlob, setVideoBlob] = useState<Blob | null>(null);
+  const [imageBlob, setImageBlob] = useState<Blob | null>(null);
+
 
   const [textElements, setTextElements] = useState<TextElement[]>([]);
   const [activeTextId, setActiveTextId] = useState<number | null>(null);
@@ -152,6 +154,7 @@ function CreateStatusPageContent() {
         });
         return;
       }
+      setImageBlob(file);
       const reader = new FileReader();
       reader.onloadend = () => {
         setImagePreview(reader.result as string);
@@ -172,6 +175,9 @@ function CreateStatusPageContent() {
       if (context) {
         context.drawImage(video, 0, 0, video.videoWidth, video.videoHeight);
         const dataUrl = canvas.toDataURL('image/png');
+        canvas.toBlob((blob) => {
+            if(blob) setImageBlob(blob);
+        }, 'image/png');
         setImagePreview(dataUrl);
         setVideoPreview(null);
         setMode('photo'); // Switch to editor mode
@@ -247,7 +253,7 @@ function CreateStatusPageContent() {
   };
   
   const handleSubmit = async () => {
-    const hasContent = imagePreview || videoPreview || textElements.some(t => t.text.trim());
+    const hasContent = imageBlob || videoBlob || textElements.some(t => t.text.trim());
     if (!hasContent) {
       toast({ variant: 'destructive', title: 'Empty Status', description: 'Please add content to your status.' });
       return;
@@ -268,23 +274,27 @@ function CreateStatusPageContent() {
       let statusType: 'photo' | 'video' | 'text' = 'text';
 
       const statusId = `status-${Date.now()}`;
-      const storageRefPath = `statuses/${userId}/${statusId}`;
       let storageRef;
 
-      if (videoBlob && videoPreview) {
+      if (videoBlob) {
           statusType = 'video';
-          storageRef = ref(storage, storageRefPath + '.webm');
+          storageRef = ref(storage, `statuses/${userId}/${statusId}.webm`);
           const uploadResult = await uploadBytes(storageRef, videoBlob);
           downloadURL = await getDownloadURL(uploadResult.ref);
       } else {
-          statusType = imagePreview ? 'photo' : 'text';
-          storageRef = ref(storage, storageRefPath + '.png');
-          if (statusPreviewRef.current) {
-              const imageToUpload = await toPng(statusPreviewRef.current, { quality: 0.95 });
-              const uploadResult = await uploadString(storageRef, imageToUpload, 'data_url');
-              downloadURL = await getDownloadURL(uploadResult.ref);
+          let finalImageBlob: Blob | null = imageBlob;
+          statusType = imageBlob ? 'photo' : 'text';
+
+          if (!finalImageBlob && statusPreviewRef.current) {
+              finalImageBlob = await toBlob(statusPreviewRef.current, { quality: 0.95 });
+          }
+
+          if (finalImageBlob) {
+            storageRef = ref(storage, `statuses/${userId}/${statusId}.png`);
+            const uploadResult = await uploadBytes(storageRef, finalImageBlob);
+            downloadURL = await getDownloadURL(uploadResult.ref);
           } else {
-              throw new Error('Could not generate or find image for status.');
+             throw new Error('Could not generate or find image for status.');
           }
       }
 
@@ -450,7 +460,7 @@ function CreateStatusPageContent() {
     }
   }
   
-  const hasContent = imagePreview || videoPreview || textElements.some(t => t.text.trim());
+  const hasContent = imageBlob || videoBlob || textElements.some(t => t.text.trim());
   const activeElement = textElements.find(t => t.id === activeTextId);
   const isTextEditing = activeElement?.isEditing ?? false;
 
@@ -744,5 +754,3 @@ export default function CreateStatusPage() {
         </React.Suspense>
     )
 }
-
-    
