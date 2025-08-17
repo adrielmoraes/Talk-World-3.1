@@ -39,6 +39,7 @@ function MainLayoutContent({ children }: { children: ReactNode }) {
       if (!user) {
         router.push('/login');
       } else if (!userData) {
+        // If user is authenticated but has no data, they need to setup their profile.
         router.push('/profile-setup');
       }
     }
@@ -53,7 +54,8 @@ function MainLayoutContent({ children }: { children: ReactNode }) {
     return <>{children}</>;
   }
 
-  // Wait for both authentication and user data to finish loading
+  // While auth or user data is loading, or if there's no user/userData yet (and the useEffect hasn't redirected), show a loading screen.
+  // This prevents rendering the main layout for a split second before a redirect.
   if (authLoading || userDataLoading || !user || !userData) {
     return (
       <div className="flex items-center justify-center h-screen bg-background">

@@ -36,7 +36,7 @@ const languageOptions = mockUsers.map(u => ({ value: u.language, label: u.langua
 
 
 export default function ProfileSetupPage() {
-  const { user, userId, loading: authLoading, updateUserData, userData } = useAuth();
+  const { user, loading: authLoading, userData, userDataLoading, updateUserData } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -53,10 +53,11 @@ export default function ProfileSetupPage() {
   
   // If user data already exists, redirect them away from setup
   useEffect(() => {
-    if (!authLoading && userData) {
+    // Only redirect if loading is finished and we have definitive data
+    if (!authLoading && !userDataLoading && userData) {
         router.push('/chat');
     }
-  }, [authLoading, userData, router]);
+  }, [authLoading, userDataLoading, userData, router]);
 
   const handleAvatarClick = () => {
     fileInputRef.current?.click();
@@ -75,7 +76,7 @@ export default function ProfileSetupPage() {
   };
 
   const onSubmit = async (data: ProfileSetupValues) => {
-    if (!userId || !auth.currentUser) {
+    if (!user || !auth.currentUser) {
       toast({ variant: 'destructive', title: 'Error', description: 'No user session found. Please try logging in again.' });
       router.push('/login');
       return;
@@ -87,7 +88,7 @@ export default function ProfileSetupPage() {
       const avatarFile = data.avatarFile as File | undefined;
 
       if (avatarFile) {
-        const storageRef = ref(storage, `avatars/${userId}/${avatarFile.name}`);
+        const storageRef = ref(storage, `avatars/${user.uid}/${avatarFile.name}`);
         const snapshot = await uploadBytes(storageRef, avatarFile);
         avatarUrl = await getDownloadURL(snapshot.ref);
       }
@@ -102,7 +103,7 @@ export default function ProfileSetupPage() {
 
       // Now create the user document in Firestore with all the data
       await updateUserData({
-        id: userId,
+        id: user.uid,
         name: data.name,
         avatar: avatarUrl,
         language: data.language,
@@ -118,7 +119,8 @@ export default function ProfileSetupPage() {
         description: "Welcome to Talk World!",
       });
       
-      // The redirect will be handled by the useEffect that listens to userData
+      // The redirect is now handled by the useEffect that listens to userData,
+      // which will fire once the new userData is set by the hook's onSnapshot listener.
       // router.push('/chat');
 
     } catch (error: any) {
@@ -129,7 +131,7 @@ export default function ProfileSetupPage() {
     }
   };
   
-  if (authLoading || !user) {
+  if (authLoading || userDataLoading || (!authLoading && !userDataLoading && userData)) {
     return (
         <div className="flex min-h-screen items-center justify-center bg-muted/40 p-4">
             <Loader2 className="h-10 w-10 animate-spin text-primary" />
@@ -137,7 +139,7 @@ export default function ProfileSetupPage() {
     )
   }
 
-  // If user is logged in, but we are still here, it means userData is null, so show the form.
+  // If we reach here, it means loading is done and userData is null, so show the form.
   return (
     <div className="flex min-h-screen items-center justify-center bg-muted/40 p-4">
       <Card className="w-full max-w-lg shadow-lg rounded-2xl">
