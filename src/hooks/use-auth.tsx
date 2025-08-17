@@ -1,7 +1,7 @@
 
 'use client'
 
-import { useState, useEffect, createContext, useContext, ReactNode } from 'react';
+import { useState, useEffect, createContext, useContext, ReactNode, useCallback } from 'react';
 import { auth, db } from '@/lib/firebase';
 import type { User as FirebaseUser } from 'firebase/auth';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
@@ -45,20 +45,27 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   useEffect(() => {
-    if (userId) {
+    const fetchUserData = async (uid: string) => {
       setUserDataLoading(true);
-      const userDocRef = doc(db, 'users', userId);
-      const unsubscribe = onSnapshot(userDocRef, (doc) => {
-        if (doc.exists()) {
-          setUserData(doc.data() as User);
+      const userDocRef = doc(db, 'users', uid);
+      try {
+        const docSnap = await getDoc(userDocRef);
+        if (docSnap.exists()) {
+          setUserData(docSnap.data() as User);
         } else {
           setUserData(null);
         }
-        setUserDataLoading(false); // User data loading is done
-      });
-      return () => unsubscribe();
+      } catch (error) {
+        console.error("Error fetching user data:", error);
+        setUserData(null);
+      } finally {
+        setUserDataLoading(false);
+      }
+    };
+    
+    if (userId) {
+      fetchUserData(userId);
     } else {
-      // Not logged in, so no user data to load
       setUserData(null);
       setUserDataLoading(false);
     }
@@ -67,15 +74,17 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const logout = async () => {
     await signOut(auth);
-    // State will clear via onAuthStateChanged listener
+    setUser(null);
+    setUserId(null);
+    setUserData(null);
   };
   
   const updateUserData = async (data: Partial<User>) => {
     if (userId) {
         const userDocRef = doc(db, 'users', userId);
-        // This will create the document if it doesn't exist, or merge if it does.
         await setDoc(userDocRef, data, { merge: true });
-        // The onSnapshot listener will update the local state automatically.
+        // Manually update local state to avoid race conditions on redirect
+        setUserData(prev => prev ? { ...prev, ...data } : data as User);
     }
   }
 

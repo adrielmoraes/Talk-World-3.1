@@ -122,9 +122,6 @@ export default function ProfileSetupPage() {
         description: "Welcome to Talk World! Redirecting...",
       });
       
-      // After successfully setting the data, the main redirect logic
-      // in the root page or main layout will handle sending the user to '/chat'.
-      // We explicitly push here to make it immediate.
       router.push('/chat');
 
     } catch (error: any) {
@@ -134,7 +131,7 @@ export default function ProfileSetupPage() {
     }
   };
   
-  if (authLoading || userDataLoading || isSubmitting) {
+  if (authLoading || userDataLoading || (!authLoading && !userDataLoading && userData)) {
     return (
         <div className="flex min-h-screen items-center justify-center bg-muted/40 p-4">
             <Loader2 className="h-10 w-10 animate-spin text-primary" />
