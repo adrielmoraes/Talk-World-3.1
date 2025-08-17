@@ -50,7 +50,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           // Create a new profile for a new user if it doesn't exist
           const newUserProfile: User = {
             id: user.uid,
-            name: user.displayName || 'New User',
+            name: user.displayName || '',
             avatar: user.photoURL || `https://placehold.co/100x100.png?text=${(user.displayName || 'U').charAt(0)}`,
             language: 'en',
             languageFullName: 'English',
@@ -86,10 +86,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const updateUserData = async (data: Partial<User>) => {
     if (userId) {
         const userDocRef = doc(db, 'users', userId);
-        // Use `setDoc` with merge to either create or update the document.
         await setDoc(userDocRef, data, { merge: true });
-        // Update local state optimistically
-        setUserData(prev => prev ? { ...prev, ...data } : (data as User));
+        // Update local state by fetching the latest merged data from the server
+        // This ensures the local state is always consistent with the database.
+        const updatedDoc = await getDoc(userDocRef);
+        if (updatedDoc.exists()) {
+            setUserData(updatedDoc.data() as User);
+        }
     }
   }
 

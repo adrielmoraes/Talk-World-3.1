@@ -1,7 +1,7 @@
 
 'use client'
 
-import { useState, useRef, ChangeEvent } from "react";
+import { useState, useRef, ChangeEvent, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
@@ -36,20 +36,33 @@ const languageOptions = mockUsers.map(u => ({ value: u.language, label: u.langua
 
 
 export default function ProfileSetupPage() {
-  const { user, userId, userData, updateUserData } = useAuth();
+  const { user, userId, userData, loading: authLoading, updateUserData } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
-  const [isLoading, setIsLoading] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const form = useForm<ProfileSetupValues>({
     resolver: zodResolver(profileSetupSchema),
     defaultValues: {
-      name: user?.displayName || "",
+      name: "",
       gender: "unspecified",
     },
   });
+
+  useEffect(() => {
+    if (userData) {
+      form.reset({
+        name: userData.name || user?.displayName || "",
+        language: userData.language,
+        gender: userData.gender,
+        age: userData.age,
+      });
+      setAvatarPreview(userData.avatar || user?.photoURL || null);
+    }
+  }, [userData, user, form]);
+
 
   const handleAvatarClick = () => {
     fileInputRef.current?.click();
@@ -72,7 +85,7 @@ export default function ProfileSetupPage() {
       toast({ variant: 'destructive', title: 'Error', description: 'No user session found.' });
       return;
     }
-    setIsLoading(true);
+    setIsSubmitting(true);
 
     try {
       let avatarUrl = userData?.avatar || user?.photoURL || `https://placehold.co/100x100.png?text=${data.name.charAt(0)}`;
@@ -114,9 +127,17 @@ export default function ProfileSetupPage() {
       console.error("Profile setup failed:", error);
       toast({ variant: 'destructive', title: 'Error', description: `Failed to set up profile: ${error.message}` });
     } finally {
-      setIsLoading(false);
+      setIsSubmitting(false);
     }
   };
+  
+  if (authLoading) {
+    return (
+        <div className="flex min-h-screen items-center justify-center bg-muted/40 p-4">
+            <Loader2 className="h-10 w-10 animate-spin text-primary" />
+        </div>
+    )
+  }
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-muted/40 p-4">
@@ -133,7 +154,7 @@ export default function ProfileSetupPage() {
               <div className="flex justify-center">
                 <div className="relative cursor-pointer" onClick={handleAvatarClick}>
                   <Avatar className="h-24 w-24 border-4 border-muted">
-                    <AvatarImage src={avatarPreview || user?.photoURL || undefined} alt="Avatar" />
+                    <AvatarImage src={avatarPreview || undefined} alt="Avatar" />
                     <AvatarFallback className="text-3xl">
                       {form.watch("name")?.charAt(0).toUpperCase() || <Camera className="h-10 w-10 text-muted-foreground"/>}
                     </AvatarFallback>
@@ -182,7 +203,7 @@ export default function ProfileSetupPage() {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Primary Language</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
                         <SelectTrigger>
                           <SelectValue placeholder="Select your language" />
@@ -210,7 +231,7 @@ export default function ProfileSetupPage() {
                     <FormItem>
                       <FormLabel>Age</FormLabel>
                       <FormControl>
-                        <Input type="number" placeholder="e.g., 25" {...field} />
+                        <Input type="number" placeholder="e.g., 25" {...field} value={field.value || ''} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -225,7 +246,7 @@ export default function ProfileSetupPage() {
                       <FormControl>
                         <RadioGroup
                           onValueChange={field.onChange}
-                          defaultValue={field.value}
+                          value={field.value}
                           className="flex items-center space-x-4 pt-2"
                         >
                           <FormItem className="flex items-center space-x-2 space-y-0">
@@ -248,8 +269,8 @@ export default function ProfileSetupPage() {
                 />
               </div>
 
-              <Button type="submit" className="w-full text-lg h-12 mt-6" disabled={isLoading}>
-                {isLoading ? (
+              <Button type="submit" className="w-full text-lg h-12 mt-6" disabled={isSubmitting}>
+                {isSubmitting ? (
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                 ) : (
                   "Save and Continue"
