@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 #  Talk World - Aplicativo de Mensagens com Tradução em Tempo Real
 
 Talk World é um aplicativo de mensagens instantâneas multiplataforma, construído com Next.js e Firebase, projetado para quebrar as barreiras do idioma. Ele permite que os usuários se comuniquem de forma transparente com outras pessoas ao redor do mundo, traduzindo automaticamente mensagens de texto e de voz em tempo real.
@@ -61,3 +62,6 @@ pnpm dev
 ```
 
 Abra [http://localhost:3000](http://localhost:3000) no seu navegador para ver o aplicativo em funcionamento.
+=======
+# Talk-World-3.1
+>>>>>>> 8ef06a7b653e0e56566988be9a3a81cb4a9b9975
