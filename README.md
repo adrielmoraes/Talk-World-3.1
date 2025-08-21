@@ -65,3 +65,4 @@ Abra [http://localhost:3000](http://localhost:3000) no seu navegador para ver o 
 =======
 # Talk-World-3.1
 >>>>>>> 8ef06a7b653e0e56566988be9a3a81cb4a9b9975
+# Talk-World-3.2
