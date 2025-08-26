@@ -1,20 +1,18 @@
 rules_version = '2';
-
 service firebase.storage {
   match /b/{bucket}/o {
     // Rules for user avatars
+    // Users can only write to their own avatar directory
     match /avatars/{userId}/{fileName} {
-      // Allow anyone to read avatars (needed for chats, profiles etc)
       allow read: if request.auth != null;
-      // Allow a user to write to their own avatar directory
       allow write: if request.auth != null && request.auth.uid == userId;
     }
 
-    // Rules for user statuses
+    // Rules for status updates
+    // Any authenticated user can upload a status.
+    // The security is enforced by Firestore rules on who can create the status document.
     match /statuses/{userId}/{fileName} {
-       // Allow any authenticated user to read statuses
       allow read: if request.auth != null;
-      // Allow a user to write to their own status directory
       allow write: if request.auth != null && request.auth.uid == userId;
     }
   }
