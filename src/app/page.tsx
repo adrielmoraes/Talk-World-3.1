@@ -22,7 +22,7 @@ export default function RootPage() {
         // User is logged in but needs to set up their profile
         router.push('/profile-setup')
       } else {
-        // No user, stay on the login page (which is now login/page.tsx)
+        // No user, go to the login page
         router.push('/login');
       }
     }

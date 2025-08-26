@@ -36,17 +36,11 @@ function MainLayoutContent({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     // This is the gatekeeper for the main app.
-    // It waits until all loading is finished before making a decision.
-    if (!authLoading && !userDataLoading) {
-      if (!user) {
-        // If there's no user, they should be at the login page.
+    // It waits for auth loading to finish. If there's no user, redirect to login.
+    if (!authLoading && !user) {
         router.push('/login');
-      } else if (!userData) {
-        // If there's a user but no profile data, they must set it up.
-        router.push('/profile-setup');
-      }
     }
-  }, [user, userData, authLoading, userDataLoading, router]);
+  }, [user, authLoading, router]);
 
   // Don't render layout for full-screen pages like status creation or calls
   const isFullScreenPage = pathname.startsWith('/status/create') || 
@@ -56,9 +50,9 @@ function MainLayoutContent({ children }: { children: ReactNode }) {
   if (isFullScreenPage) {
     return <>{children}</>;
   }
-
-  // While auth or user data is loading, or if the useEffect hasn't redirected yet, show a loading screen.
-  // This is the crucial part that prevents rendering the layout for a split second before a redirect.
+  
+  // While any data is loading, or if the user/userData isn't available yet, show a spinner.
+  // This prevents rendering the layout for a split second before a redirect.
   if (authLoading || userDataLoading || !user || !userData) {
     return (
       <div className="flex items-center justify-center h-screen bg-background">
@@ -129,8 +123,6 @@ function MainLayoutContent({ children }: { children: ReactNode }) {
 }
 
 export default function MainLayout({ children }: { children: ReactNode }) {
-  // We need AuthProvider here to wrap the content, but the main RootLayout also has it.
-  // The one in RootLayout handles the case for non-main layouts (login, verify, etc.)
   return (
     <AuthProvider>
       <MainLayoutContent>{children}</MainLayoutContent>
