@@ -2,19 +2,19 @@ rules_version = '2';
 
 service firebase.storage {
   match /b/{bucket}/o {
-    // Regras para avatares de usuário
-    match /avatars/{userId}/{allPaths=**} {
-      // Permite que um usuário leia o avatar de qualquer pessoa se estiver autenticado
+    // Rules for user avatars
+    match /avatars/{userId}/{fileName} {
+      // Allow anyone to read avatars (needed for chats, profiles etc)
       allow read: if request.auth != null;
-      // Permite que um usuário escreva em seu próprio caminho de avatar
+      // Allow a user to write to their own avatar directory
       allow write: if request.auth != null && request.auth.uid == userId;
     }
 
-    // Regras para atualizações de status (World Marketing)
-    match /statuses/{userId}/{allPaths=**} {
-      // Permite que qualquer usuário autenticado leia os status
+    // Rules for user statuses
+    match /statuses/{userId}/{fileName} {
+       // Allow any authenticated user to read statuses
       allow read: if request.auth != null;
-      // Permite que um usuário escreva em seu próprio caminho de status
+      // Allow a user to write to their own status directory
       allow write: if request.auth != null && request.auth.uid == userId;
     }
   }
