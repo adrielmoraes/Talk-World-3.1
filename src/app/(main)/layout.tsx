@@ -18,6 +18,7 @@ import {
 import { AuthProvider, useAuth } from '@/hooks/use-auth'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import Logo from '@/components/logo'
 import { Loader2 } from 'lucide-react'
 
@@ -93,9 +94,34 @@ function MainLayoutContent({ children }: { children: ReactNode }) {
              <Button variant="ghost" size="icon">
                 <Search className="w-5 h-5" />
             </Button>
-             <Button variant="ghost" size="icon">
-                <MoreVertical className="w-5 h-5" />
-            </Button>
+             <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" size="icon" className="relative">
+                        <MoreVertical className="w-5 h-5" />
+                    </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-56">
+                    <DropdownMenuItem asChild>
+                        <Link href="/settings" className="flex items-center">
+                            <Settings className="mr-2 h-4 w-4" />
+                            <span>Settings</span>
+                        </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                        <Link href="/profile" className="flex items-center">
+                            <Users className="mr-2 h-4 w-4" />
+                            <span>Profile</span>
+                        </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem asChild>
+                        <Link href="/status/create?mode=text" className="flex items-center">
+                            <ImageIcon className="mr-2 h-4 w-4" />
+                            <span>Create Status</span>
+                        </Link>
+                    </DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
          </div>
       </header>
 
